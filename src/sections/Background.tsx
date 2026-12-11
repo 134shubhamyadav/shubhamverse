@@ -1,0 +1,406 @@
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowUpRight, Award, X } from "lucide-react";
+import { Container, SectionHeading } from "@/src/components/Layout";
+import { BlurReveal, SpotlightCard } from "@/src/components/MotionPrimitives";
+import { usePortfolio } from "@/src/context/PortfolioContext";
+import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
+
+interface CertificateLightboxData {
+  title: string;
+  issuer: string;
+  image: string;
+  credentialId?: string;
+  issueDate?: string;
+}
+
+export function Background() {
+  const { site } = usePortfolio();
+  const [activeCertificate, setActiveCertificate] =
+    useState<CertificateLightboxData | null>(null);
+
+  useBodyScrollLock(Boolean(activeCertificate));
+
+  useEffect(() => {
+    if (!activeCertificate) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveCertificate(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeCertificate]);
+
+  return (
+    <section
+      aria-label="Experience, Education and Certificates"
+      className="py-16 sm:py-24 border-t border-[var(--line)]"
+    >
+      <Container>
+        <SectionHeading
+          id="background"
+          index="03"
+          subtitle="Internships · Academic · Credentials"
+          title="Experience & Education"
+        />
+
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+          {/* Sticky Left Editorial Index */}
+          <div className="lg:col-span-4 lg:sticky lg:top-24 lg:self-start space-y-4">
+            <p className="text-[14px] leading-relaxed text-[var(--muted)]">
+              Combining formal Computer Engineering fundamentals at the University of
+              Mumbai with hands-on Android &amp; web internship delivery and verified
+              AWS &amp; internship credentials.
+            </p>
+            <div className="flex flex-col gap-2 border-t border-[var(--line)] pt-4 font-mono text-[11.5px] text-[var(--soft)]">
+              <span>01 — Internships (Bright Hub · InAmigos)</span>
+              <span>02 — Education (B.E. · HSC · SSC)</span>
+              <span>03 — Certificates (Bright Hub · InAmigos · AWS)</span>
+            </div>
+          </div>
+
+          {/* Right Vertical Architectural Timeline */}
+          <div className="lg:col-span-8 space-y-6">
+            {/* Experience */}
+            {site.experience.map((exp, idx) => (
+              <BlurReveal
+                key={`${exp.company}-${exp.period}`}
+                delay={idx * 0.04}
+              >
+                <SpotlightCard className="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-7 transition-colors hover:border-[var(--line-strong)]">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--soft)]">
+                      Internship
+                    </span>
+                    <span className="font-mono text-[11.5px] tabular-nums text-[var(--soft)]">
+                      {exp.period}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-2 font-serif text-[24px] leading-snug text-[var(--fg)]">
+                    {exp.role}
+                  </h3>
+                  <p className="mt-0.5 text-[13.5px] font-medium text-[var(--muted)]">
+                    {exp.company} · {exp.location}
+                  </p>
+
+                  <p className="mt-4 text-[14px] leading-relaxed text-[var(--muted)]">
+                    {exp.blurb}
+                  </p>
+
+                  <ul className="mt-4 space-y-1.5 border-t border-[var(--line)] pt-4 text-[13px] text-[var(--fg)]/85">
+                    {exp.deliverables.map((item) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <span className="mt-2 size-1 shrink-0 rounded-full bg-[var(--soft)]" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {(exp.url || exp.certificateImage || exp.highlightsNote) && (
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)]/70 pt-4">
+                      {exp.highlightsNote ? (
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--soft)]">
+                          {exp.highlightsNote}
+                          {exp.certificateId ? ` · ID ${exp.certificateId}` : ""}
+                        </span>
+                      ) : (
+                        <span />
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-4">
+                        {exp.certificateImage && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveCertificate({
+                                title: `${exp.role} — Certificate`,
+                                issuer: exp.company,
+                                image: exp.certificateImage!,
+                                credentialId: exp.certificateId,
+                                issueDate: exp.certificateDate,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 cursor-pointer"
+                          >
+                            <Award className="size-3.5 text-[var(--muted)]" />
+                            <span>View Certificate</span>
+                          </button>
+                        )}
+                        {exp.url && (
+                          <a
+                            href={exp.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75"
+                          >
+                            <span>View Deployed Build</span>
+                            <ArrowUpRight className="size-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </SpotlightCard>
+              </BlurReveal>
+            ))}
+
+            {/* Education: B.E. + Junior College + Schooling */}
+            <BlurReveal delay={0.05}>
+              <div id="education" className="scroll-mt-24">
+                <SpotlightCard className="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-7 transition-colors hover:border-[var(--line-strong)]">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--soft)]">
+                      Education
+                    </span>
+                    <span className="font-mono text-[11.5px] tabular-nums text-[var(--soft)]">
+                      {site.education.graduation}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-2 font-serif text-[23px] leading-snug text-[var(--fg)]">
+                    {site.education.degree}
+                  </h3>
+                  <p className="mt-1 text-[14px] text-[var(--muted)]">
+                    {site.education.institution} · {site.education.university}
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-[12px] tabular-nums text-[var(--muted)]">
+                    <span>CGPA ≈ {site.education.cgpa}</span>
+                    <span aria-hidden="true" className="text-[var(--soft)]">
+                      ·
+                    </span>
+                    <span>{site.education.location}</span>
+                  </div>
+
+                  {/* Junior College & Schooling Milestones */}
+                  {site.schooling && site.schooling.length > 0 && (
+                    <div className="mt-6 divide-y divide-[var(--line)] border-t border-[var(--line)]">
+                      {site.schooling.map((record) => (
+                        <div
+                          key={`${record.institution}-${record.year}`}
+                          className="flex flex-col gap-1.5 py-4 first:pt-5 last:pb-0 sm:flex-row sm:items-baseline sm:justify-between"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-mono text-[10.5px] tracking-[0.06em] text-[var(--soft)]">
+                              {record.level}
+                            </p>
+                            <p className="mt-1 font-serif text-[18px] leading-snug text-[var(--fg)]">
+                              {record.institution}
+                            </p>
+                            <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">
+                              {record.location}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2.5 font-mono text-[12px] tabular-nums text-[var(--muted)] sm:text-right">
+                            <span className="font-medium text-[var(--fg)]">
+                              {record.score}
+                            </span>
+                            <span aria-hidden="true" className="text-[var(--soft)]">
+                              ·
+                            </span>
+                            <span className="text-[var(--soft)]">{record.year}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </SpotlightCard>
+              </div>
+            </BlurReveal>
+
+            {/* Certificates & Verified Credentials */}
+            <div
+              id="certificates"
+              className="scroll-mt-24 grid grid-cols-1 gap-4 sm:grid-cols-2"
+            >
+              {site.certificates.map((cert, i) => {
+                const isLeadFeature = i === 0 && site.certificates.length % 2 === 1;
+
+                return (
+                  <BlurReveal
+                    key={cert.id}
+                    delay={0.06 + Math.min(i * 0.04, 0.2)}
+                    className={isLeadFeature ? "sm:col-span-2" : ""}
+                  >
+                    <SpotlightCard className="flex h-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 sm:p-6 transition-colors hover:border-[var(--line-strong)]">
+                      {isLeadFeature ? (
+                        <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12">
+                          <div className="md:col-span-7">
+                            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px] text-[var(--soft)]">
+                              <span>Certificate</span>
+                              <span>{cert.issuer}</span>
+                            </div>
+                            <h3 className="mt-2.5 font-serif text-[20px] leading-snug text-[var(--fg)]">
+                              {cert.title}
+                            </h3>
+                            <p className="mt-1 font-mono text-[11px] text-[var(--muted)]">
+                              {cert.focus}
+                            </p>
+                            <p className="mt-3 text-[13px] leading-relaxed text-[var(--muted)]">
+                              {cert.summary}
+                            </p>
+
+                            {(cert.credentialId || cert.issueDate) && (
+                              <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-[var(--line)] pt-3 font-mono text-[11px] tabular-nums text-[var(--soft)]">
+                                {cert.credentialId && (
+                                  <span className="text-[var(--fg)]">
+                                    ID {cert.credentialId}
+                                  </span>
+                                )}
+                                {cert.credentialId && cert.issueDate && (
+                                  <span aria-hidden="true">·</span>
+                                )}
+                                {cert.issueDate && (
+                                  <span>Issued {cert.issueDate}</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          {cert.image && (
+                            <div className="md:col-span-5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveCertificate({
+                                    title: cert.title,
+                                    issuer: cert.issuer,
+                                    image: cert.image!,
+                                    credentialId: cert.credentialId,
+                                    issueDate: cert.issueDate,
+                                  })
+                                }
+                                aria-label={`Inspect ${cert.title}`}
+                                className="group relative block w-full overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--chip)] transition-colors hover:border-[var(--line-strong)] cursor-zoom-in"
+                              >
+                                <img
+                                  src={cert.image}
+                                  alt={`${cert.title} — ${cert.issuer}`}
+                                  loading="lazy"
+                                  className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                                />
+                                <span className="absolute right-2.5 bottom-2.5 rounded border border-[var(--line-strong)] bg-[var(--bg)]/90 px-2.5 py-1 font-mono text-[10px] text-[var(--fg)] backdrop-blur-sm">
+                                  Inspect
+                                </span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="flex h-full flex-col justify-between gap-4">
+                          <div>
+                            {cert.image && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveCertificate({
+                                    title: cert.title,
+                                    issuer: cert.issuer,
+                                    image: cert.image!,
+                                    credentialId: cert.credentialId,
+                                    issueDate: cert.issueDate,
+                                  })
+                                }
+                                aria-label={`Inspect ${cert.title}`}
+                                className="group relative mb-4 block w-full overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--chip)] transition-colors hover:border-[var(--line-strong)] cursor-zoom-in"
+                              >
+                                <img
+                                  src={cert.image}
+                                  alt={`${cert.title} — ${cert.issuer}`}
+                                  loading="lazy"
+                                  className="aspect-[16/11] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                                />
+                                <span className="absolute right-2 bottom-2 rounded border border-[var(--line-strong)] bg-[var(--bg)]/90 px-2 py-0.5 font-mono text-[9.5px] text-[var(--fg)] backdrop-blur-sm">
+                                  Inspect
+                                </span>
+                              </button>
+                            )}
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px] text-[var(--soft)]">
+                              <span>{cert.issuer}</span>
+                              {cert.issueDate && (
+                                <span className="tabular-nums">{cert.issueDate}</span>
+                              )}
+                            </div>
+                            <h3 className="mt-2 font-serif text-[18.5px] leading-snug text-[var(--fg)]">
+                              {cert.title}
+                            </h3>
+                            <p className="mt-1 font-mono text-[11px] text-[var(--muted)]">
+                              {cert.focus}
+                            </p>
+                            <p className="mt-2.5 text-[13px] leading-relaxed text-[var(--muted)]">
+                              {cert.summary}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </SpotlightCard>
+                  </BlurReveal>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </Container>
+
+      {/* Verified Certificate Lightbox */}
+      <AnimatePresence>
+        {activeCertificate && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setActiveCertificate(null)}
+            data-lenis-prevent
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm overscroll-none"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ type: "spring", stiffness: 360, damping: 28 }}
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-label={activeCertificate.title}
+              className="w-full max-w-3xl overflow-hidden rounded-xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-[var(--line)] bg-[var(--card)] px-5 py-4">
+                <div className="min-w-0">
+                  <p className="font-serif text-[19px] leading-snug text-[var(--fg)]">
+                    {activeCertificate.title}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--soft)]">
+                    {activeCertificate.issuer}
+                    {activeCertificate.credentialId
+                      ? ` · ID ${activeCertificate.credentialId}`
+                      : ""}
+                    {activeCertificate.issueDate
+                      ? ` · Issued ${activeCertificate.issueDate}`
+                      : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveCertificate(null)}
+                  aria-label="Close certificate preview"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--fg)] cursor-pointer"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+              <div className="bg-[var(--chip)] p-3 sm:p-4">
+                <img
+                  src={activeCertificate.image}
+                  alt={activeCertificate.title}
+                  className="max-h-[75vh] w-full rounded-lg object-contain"
+                />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  );
+}

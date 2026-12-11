@@ -1,0 +1,83 @@
+import { useEffect, useState } from "react";
+
+const CHAPTERS = [
+  { id: "top", index: "00", label: "Intro" },
+  { id: "projects", index: "01", label: "Projects" },
+  { id: "about", index: "02", label: "About" },
+  { id: "background", index: "03", label: "Experience" },
+  { id: "skills", index: "04", label: "Stack" },
+  { id: "quotes", index: "05", label: "Quotes" },
+  { id: "contact", index: "06", label: "Contact" },
+];
+
+export function SectionRail() {
+  const [activeId, setActiveId] = useState("top");
+
+  useEffect(() => {
+    const elements = CHAPTERS.map((c) => document.getElementById(c.id)).filter(
+      (el): el is HTMLElement => Boolean(el)
+    );
+    if (elements.length === 0) return;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) {
+          setActiveId(visible[0].target.id);
+        }
+      },
+      { rootMargin: "-22% 0px -60% 0px", threshold: 0.05 }
+    );
+
+    elements.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  const handleJump = (id: string) => {
+    if (id === "top") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  return (
+    <nav
+      aria-label="Page chapters"
+      className="no-print fixed top-1/2 right-5 z-30 hidden -translate-y-1/2 flex-col items-end gap-3 2xl:flex"
+    >
+      {CHAPTERS.map((chapter) => {
+        const isActive = activeId === chapter.id;
+        return (
+          <button
+            key={chapter.id}
+            type="button"
+            onClick={() => handleJump(chapter.id)}
+            aria-current={isActive ? "true" : undefined}
+            className="group flex items-center gap-2.5 py-0.5 cursor-pointer"
+          >
+            <span
+              className={`font-mono text-[10px] transition-all duration-150 ${
+                isActive
+                  ? "text-[var(--fg)] opacity-100"
+                  : "text-[var(--soft)] opacity-0 group-hover:opacity-100"
+              }`}
+            >
+              {chapter.index} {chapter.label}
+            </span>
+            <span
+              aria-hidden="true"
+              className={`block h-[1.5px] transition-all duration-200 ${
+                isActive
+                  ? "w-6 bg-[var(--fg)]"
+                  : "w-2.5 bg-[var(--line-strong)] group-hover:w-4 group-hover:bg-[var(--muted)]"
+              }`}
+            />
+          </button>
+        );
+      })}
+    </nav>
+  );
+}

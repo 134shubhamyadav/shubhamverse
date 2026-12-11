@@ -1,0 +1,6 @@
+{
+  "name": "Onyx Developer Portfolio",
+  "description": "Minimal monochrome architectural developer portfolio with live GitHub heatmap, command palette, dual theme, and inline portfolio customizer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
