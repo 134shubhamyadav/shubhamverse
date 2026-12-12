@@ -3,11 +3,7 @@ import { ArrowUp } from "lucide-react";
 import { Container } from "@/src/components/Layout";
 import { usePortfolio } from "@/src/context/PortfolioContext";
 
-export function Footer({
-  onOpenCustomizer,
-}: {
-  onOpenCustomizer: () => void;
-}) {
+export function Footer() {
   const { site } = usePortfolio();
   const [localTime, setLocalTime] = useState("");
 
@@ -50,13 +46,6 @@ export function Footer({
           </div>
 
           <div className="flex items-center gap-5 font-mono text-[11px] text-[var(--muted)]">
-            <button
-              type="button"
-              onClick={onOpenCustomizer}
-              className="underline decoration-[var(--line-strong)] underline-offset-4 transition-colors hover:text-[var(--fg)] cursor-pointer"
-            >
-              Customize
-            </button>
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
