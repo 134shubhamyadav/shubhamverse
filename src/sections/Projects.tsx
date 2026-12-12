@@ -1,0 +1,773 @@
+import { useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import {
+  createColumnHelper,
+  createSortedRowModel,
+  rowSortingFeature,
+  sortFn_alphanumeric,
+  sortFn_basic,
+  sortFn_text,
+  tableFeatures,
+  useTable,
+  type SortingState,
+} from "@tanstack/react-table";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowUpRight,
+  ChevronDown,
+  LayoutGrid,
+  Network,
+  Search,
+  Star,
+  Table2,
+  X,
+} from "lucide-react";
+import { Container, CornerMarks, SectionHeading } from "@/src/components/Layout";
+import {
+  AdvenzaGraphic,
+  BrutalAuditGraphic,
+  NegotiAteGraphic,
+  NetaLensGraphic,
+  RailGridGraphic,
+  VoiceKhataGraphic,
+} from "@/src/components/EditorialGraphics";
+import { ArchitectureFlowModal } from "@/src/components/ArchitectureFlowModal";
+import { ProjectCaseStudySheet } from "@/src/components/ProjectCaseStudySheet";
+import {
+  BlurReveal,
+  SpotlightCard,
+  TiltPreview,
+} from "@/src/components/MotionPrimitives";
+import { usePortfolio } from "@/src/context/PortfolioContext";
+import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
+import type { Project, ProjectCategory } from "@/src/config/site";
+
+const CATEGORIES: Array<"All" | ProjectCategory> = [
+  "All",
+  "Fullstack",
+  "AI & Agents",
+  "Data & Civic",
+  "Frontend",
+];
+
+function ProjectArchitectureDiagram({ projectId }: { projectId: string }) {
+  if (projectId === "railgrid-india") return <RailGridGraphic />;
+  if (projectId === "voicekhata") return <VoiceKhataGraphic />;
+  if (projectId === "brutalaudit") return <BrutalAuditGraphic />;
+  if (projectId === "netalens") return <NetaLensGraphic />;
+  if (projectId === "advenza") return <AdvenzaGraphic />;
+  if (projectId === "negotiate") return <NegotiAteGraphic />;
+  return null;
+}
+
+const projectTableFeatures = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: {
+    alphanumeric: sortFn_alphanumeric,
+    text: sortFn_text,
+    basic: sortFn_basic,
+  },
+});
+
+const columnHelper = createColumnHelper<typeof projectTableFeatures, Project>();
+
+function ProjectsIndexTable({
+  data,
+  onInspectFlow,
+  onOpenCaseStudy,
+}: {
+  data: Project[];
+  onInspectFlow: (project: Project) => void;
+  onOpenCaseStudy: (project: Project) => void;
+}) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+
+  const columns = useMemo(
+    () =>
+      columnHelper.columns([
+        columnHelper.accessor("title", {
+          header: "Project",
+          cell: (info) => {
+            const p = info.row.original;
+            return (
+              <button
+                type="button"
+                onClick={() => onOpenCaseStudy(p)}
+                className="min-w-[190px] text-left group/row cursor-pointer"
+              >
+                <p className="font-serif text-[16px] leading-snug text-[var(--fg)] underline-offset-4 group-hover/row:underline">
+                  {p.title}
+                </p>
+                <p className="mt-0.5 text-[12px] text-[var(--soft)] line-clamp-1">
+                  {p.subtitle}
+                </p>
+              </button>
+            );
+          },
+        }),
+        columnHelper.accessor("domain", {
+          header: "Domain",
+          cell: (info) => (
+            <span className="font-mono text-[11.5px] text-[var(--muted)] whitespace-nowrap">
+              {info.getValue()}
+            </span>
+          ),
+        }),
+        columnHelper.accessor((row) => row.stack.join(", "), {
+          id: "stack",
+          header: "Core Stack",
+          enableSorting: false,
+          cell: (info) => (
+            <span className="font-mono text-[11px] text-[var(--soft)]">
+              {info.row.original.stack.slice(0, 4).join(" · ")}
+            </span>
+          ),
+        }),
+        columnHelper.accessor((row) => row.stars ?? 0, {
+          id: "stars",
+          header: "Stars",
+          cell: (info) => {
+            const count = info.getValue();
+            return (
+              <span className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[var(--muted)]">
+                <Star className="size-3 text-[var(--soft)]" />
+                <span>{count}</span>
+              </span>
+            );
+          },
+        }),
+        columnHelper.accessor("status", {
+          header: "Status",
+          cell: (info) => {
+            const p = info.row.original;
+            const isDeveloping = p.status === "In Development";
+            return (
+              <div className="whitespace-nowrap">
+                <p
+                  className={`font-mono text-[11px] ${
+                    isDeveloping
+                      ? "font-medium text-[var(--fg)]"
+                      : "text-[var(--muted)]"
+                  }`}
+                >
+                  {isDeveloping ? "Developing Phase" : p.status}
+                </p>
+                {p.openToCollaborate !== false && (
+                  <p className="mt-0.5 font-mono text-[10px] text-[var(--soft)]">
+                    Open to collaborate
+                  </p>
+                )}
+              </div>
+            );
+          },
+        }),
+        columnHelper.display({
+          id: "actions",
+          header: "Inspect",
+          cell: (info) => {
+            const p = info.row.original;
+            return (
+              <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                <button
+                  type="button"
+                  onClick={() => onInspectFlow(p)}
+                  className="inline-flex items-center gap-1 rounded border border-[var(--line-strong)] bg-[var(--chip)] px-2 py-1 font-mono text-[10.5px] text-[var(--fg)] transition-colors hover:bg-[var(--fg)] hover:text-[var(--bg)] cursor-pointer"
+                >
+                  <Network className="size-3" />
+                  <span>Flow</span>
+                </button>
+                {p.links.source && (
+                  <a
+                    href={p.links.source}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 px-1.5 py-1 font-mono text-[11px] text-[var(--muted)] transition-colors hover:text-[var(--fg)]"
+                  >
+                    <span>Code</span>
+                    <ArrowUpRight className="size-3" />
+                  </a>
+                )}
+                {p.links.live && (
+                  <a
+                    href={p.links.live}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 rounded bg-[var(--fg)] px-2 py-1 font-mono text-[10.5px] font-medium text-[var(--bg)] transition-opacity hover:opacity-90"
+                  >
+                    <span>Live</span>
+                    <ArrowUpRight className="size-3" />
+                  </a>
+                )}
+              </div>
+            );
+          },
+        }),
+      ]),
+    [onInspectFlow, onOpenCaseStudy]
+  );
+
+  const table = useTable({
+    features: projectTableFeatures,
+    data,
+    columns,
+    state: {
+      sorting,
+    },
+    onSortingChange: setSorting,
+  });
+
+  const rows = table.getRowModel().rows;
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)]">
+      <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-2.5 font-mono text-[10.5px] text-[var(--soft)]">
+        <span>TANSTACK TABLE · SORTABLE REPOSITORY INDEX</span>
+        <span>{rows.length} MATCHING SYSTEMS</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left">
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr
+                key={headerGroup.id}
+                className="border-b border-[var(--line)] bg-[var(--chip)]/60"
+              >
+                {headerGroup.headers.map((header) => {
+                  const canSort = header.column.getCanSort();
+                  const sorted = header.column.getIsSorted();
+                  return (
+                    <th
+                      key={header.id}
+                      className={`px-4 py-3 font-mono text-[10.5px] font-medium tracking-[0.08em] uppercase text-[var(--soft)] ${
+                        header.id === "actions" ? "text-right" : ""
+                      }`}
+                    >
+                      {canSort ? (
+                        <button
+                          type="button"
+                          onClick={header.column.getToggleSortingHandler()}
+                          className="inline-flex items-center gap-1 transition-colors hover:text-[var(--fg)] cursor-pointer"
+                        >
+                          <table.FlexRender header={header} />
+                          {sorted === "asc" ? (
+                            <ArrowUp className="size-3 text-[var(--fg)]" />
+                          ) : sorted === "desc" ? (
+                            <ArrowDown className="size-3 text-[var(--fg)]" />
+                          ) : (
+                            <ArrowUpDown className="size-3 opacity-50" />
+                          )}
+                        </button>
+                      ) : (
+                        <table.FlexRender header={header} />
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody className="divide-y divide-[var(--line)]">
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={columns.length}
+                  className="px-4 py-12 text-center font-mono text-[12px] text-[var(--soft)]"
+                >
+                  No repositories match that query.
+                </td>
+              </tr>
+            ) : (
+              rows.map((row) => (
+                <tr
+                  key={row.id}
+                  className="transition-colors hover:bg-[var(--hover)]"
+                >
+                  {row.getAllCells().map((cell) => (
+                    <td key={cell.id} className="px-4 py-3.5 align-middle">
+                      <table.FlexRender cell={cell} />
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function Projects({
+  isSearchable = false,
+  onAskAI,
+  onCollaborate,
+}: {
+  isSearchable?: boolean;
+  onAskAI?: (prompt: string) => void;
+  onCollaborate?: (project: Project) => void;
+}) {
+  const { site, navigate } = usePortfolio();
+  const [selectedCategory, setSelectedCategory] = useState<
+    "All" | ProjectCategory
+  >("All");
+  const [viewMode, setViewMode] = useState<"showcase" | "table">("showcase");
+  const [query, setQuery] = useState("");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [lightboxProject, setLightboxProject] = useState<Project | null>(null);
+  const [flowProject, setFlowProject] = useState<Project | null>(null);
+  const [caseStudyProject, setCaseStudyProject] = useState<Project | null>(null);
+
+  useBodyScrollLock(Boolean(lightboxProject));
+
+  const filtered = useMemo(() => {
+    return site.projects.filter((project) => {
+      const matchCategory =
+        selectedCategory === "All" ||
+        project.categories.includes(selectedCategory);
+      if (!matchCategory) return false;
+      const q = query.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        project.title.toLowerCase().includes(q) ||
+        project.subtitle.toLowerCase().includes(q) ||
+        project.domain.toLowerCase().includes(q) ||
+        project.blurb.toLowerCase().includes(q) ||
+        project.stack.some((s) => s.toLowerCase().includes(q))
+      );
+    });
+  }, [site.projects, selectedCategory, query]);
+
+  return (
+    <section aria-label="Projects" className="py-16 sm:py-24">
+      <Container>
+        <SectionHeading
+          id="projects"
+          index="01"
+          subtitle="GitHub & Production Systems"
+          title="Shipped Projects"
+          aside={
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setFlowProject(filtered[0] ?? site.projects[0] ?? null)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--line-strong)] bg-[var(--card)] px-2.5 py-1 font-mono text-[11px] text-[var(--fg)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
+              >
+                <Network className="size-3.5 text-[var(--muted)]" />
+                <span>Architecture Explorer</span>
+              </button>
+              {!isSearchable ? (
+                <button
+                  type="button"
+                  onClick={() => navigate("projects")}
+                  className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:text-[var(--fg)] cursor-pointer"
+                >
+                  <span>Full Archive ({site.projects.length})</span>
+                  <ArrowUpRight className="size-3.5" />
+                </button>
+              ) : (
+                <span className="font-mono text-[11.5px] text-[var(--soft)]">
+                  {filtered.length} of {site.projects.length}
+                </span>
+              )}
+            </div>
+          }
+        />
+
+        {/* Spring-animated category filter + Showcase / TanStack Table toggle + Search */}
+        <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {CATEGORIES.map((category) => {
+              const active = selectedCategory === category;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  onClick={() => setSelectedCategory(category)}
+                  className={`relative rounded-md px-3 py-1.5 font-mono text-[11.5px] transition-colors cursor-pointer ${
+                    active
+                      ? "text-[var(--bg)]"
+                      : "text-[var(--muted)] hover:text-[var(--fg)]"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="projects-filter-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-md bg-[var(--fg)]"
+                    />
+                  )}
+                  <span className="relative z-10">{category}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {(isSearchable || viewMode === "table") && (
+              <div className="relative w-full sm:w-56">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[var(--soft)]" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Filter by stack or name..."
+                  className="w-full rounded-md border border-[var(--line)] bg-[var(--card)] py-1.5 pr-3 pl-9 text-[12.5px] text-[var(--fg)] placeholder:text-[var(--soft)] focus:border-[var(--line-strong)] focus:outline-none"
+                />
+              </div>
+            )}
+
+            {/* Showcase vs TanStack Table Toggle */}
+            <div className="inline-flex items-center rounded-md border border-[var(--line)] bg-[var(--card)] p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode("showcase")}
+                className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                  viewMode === "showcase"
+                    ? "bg-[var(--fg)] text-[var(--bg)] font-medium"
+                    : "text-[var(--muted)] hover:text-[var(--fg)]"
+                }`}
+              >
+                <LayoutGrid className="size-3" />
+                <span>Showcase</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("table")}
+                className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                  viewMode === "table"
+                    ? "bg-[var(--fg)] text-[var(--bg)] font-medium"
+                    : "text-[var(--muted)] hover:text-[var(--fg)]"
+                }`}
+              >
+                <Table2 className="size-3" />
+                <span>Index Table</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* View Content: TanStack Index Table OR Asymmetric Case Study Bento Grid */}
+        {viewMode === "table" ? (
+          <ProjectsIndexTable
+            data={filtered}
+            onInspectFlow={(p) => setFlowProject(p)}
+            onOpenCaseStudy={(p) => setCaseStudyProject(p)}
+          />
+        ) : filtered.length === 0 ? (
+          <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] py-16 text-center font-mono text-[12.5px] text-[var(--soft)]">
+            No projects match that filter.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {filtered.map((project, idx) => {
+              const isFlagship = idx === 0 && filtered.length > 1;
+              const isExpanded = expandedId === project.id;
+              const hasDiagram = Boolean(
+                [
+                  "railgrid-india",
+                  "voicekhata",
+                  "brutalaudit",
+                  "netalens",
+                  "advenza",
+                  "negotiate",
+                ].includes(project.id)
+              );
+
+              return (
+                <BlurReveal
+                  key={project.id}
+                  delay={Math.min(idx * 0.05, 0.25)}
+                  className={isFlagship ? "lg:col-span-2" : ""}
+                >
+                  <SpotlightCard className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] transition-colors duration-200 hover:border-[var(--line-strong)]">
+                    <CornerMarks />
+
+                    <div
+                      className={`grid flex-1 ${
+                        isFlagship
+                          ? "grid-cols-1 lg:grid-cols-12"
+                          : "grid-cols-1"
+                      }`}
+                    >
+                      {/* Visual Preview Column */}
+                      <div
+                        className={`relative overflow-hidden border-b border-[var(--line)] bg-[var(--chip)] p-4 sm:p-5 ${
+                          isFlagship
+                            ? "lg:col-span-6 lg:border-r lg:border-b-0 flex flex-col justify-between gap-4"
+                            : ""
+                        }`}
+                      >
+                        {project.image && (
+                          <TiltPreview>
+                            <button
+                              type="button"
+                              onClick={() => setLightboxProject(project)}
+                              aria-label={`Inspect ${project.title} preview`}
+                              className="relative block aspect-[16/10] w-full overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--bg)] cursor-zoom-in"
+                            >
+                              <img
+                                src={project.image}
+                                alt={`${project.title} monochrome editorial preview`}
+                                loading="lazy"
+                                className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                              />
+                            </button>
+                          </TiltPreview>
+                        )}
+
+                        {/* Bespoke Architectural SVG System Graphic */}
+                        {hasDiagram && (
+                          <div className="mt-4 rounded-lg border border-[var(--line)] bg-[var(--bg)]/85 px-3 py-2.5 bg-dot-matrix">
+                            <ProjectArchitectureDiagram projectId={project.id} />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Editorial Spec & Story Column */}
+                      <div
+                        className={`flex flex-col justify-between p-6 sm:p-7 ${
+                          isFlagship ? "lg:col-span-6" : ""
+                        }`}
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[var(--soft)]">
+                            <span>
+                              0{idx + 1} · {project.domain}
+                            </span>
+                            <div className="flex items-center gap-2.5">
+                              {typeof project.stars === "number" &&
+                                project.stars > 0 && (
+                                  <span className="inline-flex items-center gap-1 text-[var(--muted)]">
+                                    <Star className="size-3" />
+                                    <span>{project.stars}</span>
+                                  </span>
+                                )}
+                              <span
+                                className={
+                                  project.status === "In Development"
+                                    ? "font-medium text-[var(--fg)]"
+                                    : undefined
+                                }
+                              >
+                                {project.status === "In Development"
+                                  ? "Developing Phase"
+                                  : project.status}
+                              </span>
+                              <span>·</span>
+                              <span>{project.year}</span>
+                            </div>
+                          </div>
+
+                          <h3 className="mt-3 font-serif text-[26px] sm:text-[30px] leading-tight tracking-tight text-[var(--fg)]">
+                            {project.title}
+                          </h3>
+                          <p className="mt-1 font-mono text-[12px] text-[var(--muted)]">
+                            {project.subtitle}
+                          </p>
+
+                          <p className="mt-4 text-[14px] leading-relaxed text-[var(--muted)]">
+                            {project.blurb}
+                          </p>
+
+                          {/* Clean inline stack list */}
+                          <p className="mt-5 font-mono text-[11.5px] text-[var(--soft)]">
+                            {project.stack.join("  ·  ")}
+                          </p>
+
+                          {/* Quiet unboxed collaboration note */}
+                          {project.openToCollaborate !== false && (
+                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)]/70 pt-3 font-mono text-[11px]">
+                              <span className="text-[var(--soft)]">
+                                Open to collaborate
+                                {project.status === "In Development"
+                                  ? " · Active developing phase"
+                                  : " · PRs & co-building welcome"}
+                              </span>
+                              {onCollaborate && (
+                                <button
+                                  type="button"
+                                  onClick={() => onCollaborate(project)}
+                                  className="inline-flex items-center gap-1 text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 whitespace-nowrap cursor-pointer"
+                                >
+                                  <span>Collaborate</span>
+                                  <ArrowUpRight className="size-3" />
+                                </button>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Expandable Architecture Notes */}
+                          <AnimatePresence initial={false}>
+                            {isExpanded && (
+                              <motion.div
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: "auto", opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={{
+                                  duration: 0.24,
+                                  ease: [0.16, 1, 0.3, 1],
+                                }}
+                                className="overflow-hidden"
+                              >
+                                <div className="mt-5 space-y-3 border-t border-[var(--line)] pt-4">
+                                  <p className="text-[13.5px] leading-relaxed text-[var(--muted)]">
+                                    {project.story}
+                                  </p>
+                                  <ul className="space-y-1.5 text-[13px] text-[var(--fg)]/85">
+                                    {project.highlights.map((h) => (
+                                      <li
+                                        key={h}
+                                        className="flex items-start gap-2"
+                                      >
+                                        <span className="mt-2 size-1 shrink-0 rounded-full bg-[var(--soft)]" />
+                                        <span>{h}</span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+
+                        {/* Card Footer Actions */}
+                        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4">
+                          <div className="flex flex-wrap items-center gap-3.5">
+                            <button
+                              type="button"
+                              onClick={() => setCaseStudyProject(project)}
+                              className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 cursor-pointer"
+                            >
+                              <span>Case Study</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setFlowProject(project)}
+                              className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:text-[var(--fg)] cursor-pointer"
+                            >
+                              <Network className="size-3.5" />
+                              <span>System Flow</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedId(isExpanded ? null : project.id)
+                              }
+                              className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:text-[var(--fg)] cursor-pointer"
+                            >
+                              <span>{isExpanded ? "Hide Notes" : "Notes"}</span>
+                              <ChevronDown
+                                className={`size-3.5 transition-transform duration-200 ${
+                                  isExpanded ? "rotate-180" : ""
+                                }`}
+                              />
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-4">
+                            {project.links.source && (
+                              <a
+                                href={project.links.source}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:text-[var(--fg)]"
+                              >
+                                <span>GitHub</span>
+                                <ArrowUpRight className="size-3.5" />
+                              </a>
+                            )}
+                            {project.links.live && (
+                              <a
+                                href={project.links.live}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-md bg-[var(--fg)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--bg)] transition-opacity hover:opacity-90"
+                              >
+                                <span>Live Demo</span>
+                                <ArrowUpRight className="size-3" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </SpotlightCard>
+                </BlurReveal>
+              );
+            })}
+          </div>
+        )}
+      </Container>
+
+      {/* Interactive React Flow Architecture Explorer Modal */}
+      <ArchitectureFlowModal
+        project={flowProject}
+        projects={site.projects}
+        onSelectProject={(next) => setFlowProject(next)}
+        onClose={() => setFlowProject(null)}
+      />
+
+      {/* Swiss Editorial Deep-Dive Case Study Sheet */}
+      <ProjectCaseStudySheet
+        project={caseStudyProject}
+        onClose={() => setCaseStudyProject(null)}
+        onOpenFlow={(p) => setFlowProject(p)}
+        onAskAI={onAskAI}
+        onCollaborate={onCollaborate}
+      />
+
+      {/* Spring Lightbox Preview */}
+      <AnimatePresence>
+        {lightboxProject && lightboxProject.image && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setLightboxProject(null)}
+            data-lenis-prevent
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm overscroll-none"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ type: "spring", stiffness: 360, damping: 28 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-3xl overflow-hidden rounded-xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-3">
+                <div>
+                  <p className="font-serif text-[18px] text-[var(--fg)]">
+                    {lightboxProject.title}
+                  </p>
+                  <p className="font-mono text-[11px] text-[var(--soft)]">
+                    {lightboxProject.subtitle}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLightboxProject(null)}
+                  aria-label="Close preview"
+                  className="inline-flex size-8 items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+              <img
+                src={lightboxProject.image}
+                alt={lightboxProject.title}
+                className="max-h-[72vh] w-full object-contain bg-[var(--chip)]"
+              />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  );
+}

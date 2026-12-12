@@ -1,0 +1,228 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+import { defaultSite, type PortfolioConfig } from "@/src/config/site";
+
+export type RouteKey = "home" | "projects" | "background" | "skills" | "contact";
+export type ThemeMode = "dark" | "light";
+
+const STORAGE_KEY_CONFIG = "shubham_portfolio_config_v9";
+const STORAGE_KEY_THEME = "shubham_portfolio_theme_v2";
+
+interface PortfolioContextValue {
+  site: PortfolioConfig;
+  updateSite: (updater: PortfolioConfig | ((prev: PortfolioConfig) => PortfolioConfig)) => void;
+  resetSite: () => void;
+  exportSiteConfig: () => void;
+  isCustomized: boolean;
+  theme: ThemeMode;
+  toggleTheme: () => void;
+  route: RouteKey;
+  navigate: (nextRoute: RouteKey, anchorId?: string) => void;
+  toast: string | null;
+  showToast: (message: string) => void;
+}
+
+const PortfolioContext = createContext<PortfolioContextValue | null>(null);
+
+function parseHashRoute(): { route: RouteKey; anchor?: string } {
+  const raw = window.location.hash.replace(/^#\/?/, "");
+  if (!raw) return { route: "home" };
+  const [pathPart, anchorPart] = raw.split("#");
+  if (
+    pathPart === "projects" ||
+    pathPart === "background" ||
+    pathPart === "skills" ||
+    pathPart === "contact"
+  ) {
+    return { route: pathPart, anchor: anchorPart };
+  }
+  if (
+    ["about", "projects", "background", "certificates", "skills", "github", "quotes", "contact"].includes(
+      pathPart
+    )
+  ) {
+    return { route: "home", anchor: pathPart };
+  }
+  return { route: "home" };
+}
+
+export function PortfolioProvider({ children }: { children: React.ReactNode }) {
+  const [site, setSite] = useState<PortfolioConfig>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_CONFIG);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<PortfolioConfig>;
+        return {
+          ...defaultSite,
+          ...parsed,
+          socials: { ...defaultSite.socials, ...(parsed.socials ?? {}) },
+          education: { ...defaultSite.education, ...(parsed.education ?? {}) },
+          github: { ...defaultSite.github, ...(parsed.github ?? {}) },
+        };
+      }
+    } catch {
+      // Ignore malformed localStorage entries
+    }
+    return defaultSite;
+  });
+
+  const [isCustomized, setIsCustomized] = useState<boolean>(() => {
+    try {
+      return Boolean(localStorage.getItem(STORAGE_KEY_CONFIG));
+    } catch {
+      return false;
+    }
+  });
+
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_THEME);
+      if (saved === "light" || saved === "dark") return saved;
+    } catch {
+      // ignore
+    }
+    return "dark";
+  });
+
+  const [route, setRoute] = useState<RouteKey>(() => parseHashRoute().route);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "dark") {
+      root.classList.add("dark");
+      root.classList.remove("light");
+    } else {
+      root.classList.add("light");
+      root.classList.remove("dark");
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY_THEME, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    document.title = `${site.name} — ${site.role}`;
+  }, [site.name, site.role]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = parseHashRoute();
+      setRoute(parsed.route);
+      if (parsed.anchor) {
+        window.setTimeout(() => {
+          document.getElementById(parsed.anchor!)?.scrollIntoView({ behavior: "smooth" });
+        }, 80);
+      }
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  const showToast = (message: string) => {
+    setToast(message);
+    window.clearTimeout((showToast as unknown as { _t?: number })._t);
+    (showToast as unknown as { _t?: number })._t = window.setTimeout(() => {
+      setToast(null);
+    }, 2600);
+  };
+
+  const updateSite: PortfolioContextValue["updateSite"] = (updater) => {
+    setSite((prev) => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      try {
+        localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(next));
+      } catch {
+        // ignore quota errors
+      }
+      setIsCustomized(true);
+      return next;
+    });
+  };
+
+  const resetSite = () => {
+    try {
+      localStorage.removeItem(STORAGE_KEY_CONFIG);
+    } catch {
+      // ignore
+    }
+    setSite(defaultSite);
+    setIsCustomized(false);
+    showToast("Restored Shubham Yadav's default portfolio");
+  };
+
+  const exportSiteConfig = () => {
+    const content = `// Generated from Shubham Yadav Portfolio Customizer\nexport const site = ${JSON.stringify(
+      site,
+      null,
+      2
+    )} as const;\n`;
+    const blob = new Blob([content], { type: "text/typescript;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "site.config.ts";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast("Exported site.config.ts");
+  };
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
+
+  const navigate = (nextRoute: RouteKey, anchorId?: string) => {
+    setRoute(nextRoute);
+    const nextHash =
+      nextRoute === "home"
+        ? anchorId
+          ? `#${anchorId}`
+          : ""
+        : anchorId
+        ? `#/${nextRoute}#${anchorId}`
+        : `#/${nextRoute}`;
+
+    if (window.location.hash !== nextHash) {
+      window.history.pushState(null, "", nextHash || window.location.pathname);
+    }
+
+    if (anchorId) {
+      window.setTimeout(() => {
+        document.getElementById(anchorId)?.scrollIntoView({ behavior: "smooth" });
+      }, 90);
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  return (
+    <PortfolioContext.Provider
+      value={{
+        site,
+        updateSite,
+        resetSite,
+        exportSiteConfig,
+        isCustomized,
+        theme,
+        toggleTheme,
+        route,
+        navigate,
+        toast,
+        showToast,
+      }}
+    >
+      {children}
+    </PortfolioContext.Provider>
+  );
+}
+
+export function usePortfolio() {
+  const ctx = useContext(PortfolioContext);
+  if (!ctx) {
+    throw new Error("usePortfolio must be used inside PortfolioProvider");
+  }
+  return ctx;
+}

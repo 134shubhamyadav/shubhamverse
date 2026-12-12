@@ -1,0 +1,351 @@
+import React, { useEffect, useState } from "react";
+import {
+  ArrowUpRight,
+  Check,
+  Copy,
+  FileText,
+  Mail,
+  Phone,
+  Send,
+} from "lucide-react";
+import { Container, CornerMarks, SectionHeading } from "@/src/components/Layout";
+import {
+  GitHubIcon,
+  InstagramIcon,
+  LinkedInIcon,
+  ShubhLogoIcon,
+} from "@/src/components/Icons";
+import {
+  BlurReveal,
+  Magnetic,
+  SpotlightCard,
+  TextScramble,
+} from "@/src/components/MotionPrimitives";
+import { usePortfolio } from "@/src/context/PortfolioContext";
+
+const INQUIRY_SCOPES = [
+  {
+    id: "Internship",
+    placeholder: "Share the engineering role, team, and internship timeline...",
+  },
+  {
+    id: "Collaboration",
+    placeholder: "Share which project you'd like to collaborate on, your ideas, or PR focus...",
+  },
+  {
+    id: "Full-Stack Build",
+    placeholder: "Outline the product idea, target stack, and expected delivery window...",
+  },
+  {
+    id: "Mobile App",
+    placeholder: "Describe the React Native / Flutter workflow, platforms, and key screens...",
+  },
+  {
+    id: "AI / Hackathon",
+    placeholder: "Share the problem statement, AI integration, or team collaboration details...",
+  },
+] as const;
+
+type InquiryScope = (typeof INQUIRY_SCOPES)[number]["id"];
+
+export function Contact({
+  onOpenResume,
+  onAskAI,
+  prefilledCollaboration,
+  expanded = false,
+}: {
+  onOpenResume: () => void;
+  onAskAI?: (prompt: string) => void;
+  prefilledCollaboration?: { id: number; projectTitle: string; isDeveloping: boolean } | null;
+  expanded?: boolean;
+}) {
+  const { site, showToast } = usePortfolio();
+  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [scope, setScope] = useState<InquiryScope>("Internship");
+  const [senderName, setSenderName] = useState("");
+  const [senderEmail, setSenderEmail] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!prefilledCollaboration) return;
+    setScope("Collaboration");
+    setMessage(
+      prefilledCollaboration.isDeveloping
+        ? `Hi Shubham, I saw that ${prefilledCollaboration.projectTitle} is currently in its developing phase and open to collaboration. I'd love to contribute or co-build with you on `
+        : `Hi Shubham, I'd love to collaborate on ${prefilledCollaboration.projectTitle}. Here's what I have in mind: `
+    );
+  }, [prefilledCollaboration]);
+
+  const activeScope =
+    INQUIRY_SCOPES.find((item) => item.id === scope) ?? INQUIRY_SCOPES[0];
+
+  const handleCopyEmail = () => {
+    navigator.clipboard.writeText(site.email).then(() => {
+      setCopiedEmail(true);
+      showToast(`Copied ${site.email}`);
+      window.setTimeout(() => setCopiedEmail(false), 1800);
+    });
+  };
+
+  const handleSend = (e: React.FormEvent) => {
+    e.preventDefault();
+    const subject = encodeURIComponent(
+      `[${scope}] Inquiry from ${senderName.trim() || "Visitor"}`
+    );
+    const body = encodeURIComponent(
+      `Scope: ${scope}\nName: ${senderName.trim()}\nEmail: ${senderEmail.trim()}\n\n${message.trim()}`
+    );
+    window.location.href = `mailto:${site.email}?subject=${subject}&body=${body}`;
+    showToast("Opening email draft...");
+  };
+
+  const socialCards = [
+    {
+      label: "GitHub",
+      handle: site.socials.githubHandle,
+      href: site.socials.github,
+      icon: <GitHubIcon className="size-4" />,
+    },
+    {
+      label: "LinkedIn",
+      handle: site.socials.linkedinHandle,
+      href: site.socials.linkedin,
+      icon: <LinkedInIcon className="size-4" />,
+    },
+    {
+      label: "Instagram",
+      handle: site.socials.instagramHandle,
+      href: site.socials.instagram,
+      icon: <InstagramIcon className="size-4" />,
+    },
+  ];
+
+  return (
+    <section
+      aria-label="Contact"
+      className={`border-t border-[var(--line)] ${
+        expanded ? "py-14 sm:py-20" : "py-16 sm:py-24"
+      }`}
+    >
+      <Container>
+        <SectionHeading
+          id="contact"
+          index="06"
+          subtitle="Direct Channels & Inquiries"
+          title="Let's Build Together"
+        />
+
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
+          {/* Left: Direct Channels & Social Rail */}
+          <BlurReveal className="lg:col-span-6 flex flex-col justify-between gap-6">
+            <div>
+              <p className="font-serif text-[24px] sm:text-[28px] leading-[1.3] tracking-tight text-[var(--fg)]">
+                Open to software engineering internships, client web &amp; mobile builds,
+                and ambitious hackathon teams.
+              </p>
+
+              {/* Direct Contact Lines */}
+              <div className="mt-6 space-y-2.5 border-y border-[var(--line)] py-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 text-[13.5px] text-[var(--fg)]">
+                    <Mail className="size-4 text-[var(--muted)]" />
+                    <button
+                      type="button"
+                      onClick={handleCopyEmail}
+                      className="font-mono text-[13px] transition-opacity hover:opacity-75 cursor-pointer"
+                    >
+                      <TextScramble text={site.email} />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyEmail}
+                    className="inline-flex items-center gap-1 rounded border border-[var(--line)] bg-[var(--chip)] px-2.5 py-1 font-mono text-[10.5px] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--fg)] cursor-pointer"
+                  >
+                    {copiedEmail ? (
+                      <>
+                        <Check className="size-3" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="size-3" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 font-mono text-[12.5px] text-[var(--muted)]">
+                    <Phone className="size-4 text-[var(--soft)]" />
+                    <a
+                      href={`tel:${site.phone.replace(/\s+/g, "")}`}
+                      className="hover:text-[var(--fg)] transition-colors"
+                    >
+                      {site.phone}
+                    </a>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenResume}
+                    className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--muted)] underline decoration-[var(--line-strong)] underline-offset-4 hover:text-[var(--fg)] cursor-pointer"
+                  >
+                    <FileText className="size-3" />
+                    <span>View Resume</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* 3 Social Cards */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {socialCards.map((item) => (
+                <SpotlightCard
+                  key={item.label}
+                  className="rounded-xl border border-[var(--line)] bg-[var(--card)] transition-colors hover:border-[var(--line-strong)]"
+                >
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group flex flex-col justify-between p-4"
+                  >
+                    <div className="flex items-center justify-between text-[var(--fg)]">
+                      {item.icon}
+                      <ArrowUpRight className="size-3.5 text-[var(--soft)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--fg)]" />
+                    </div>
+                    <p className="mt-4 text-[13px] font-medium text-[var(--fg)]">
+                      {item.label}
+                    </p>
+                    <p className="mt-0.5 truncate font-mono text-[10.5px] text-[var(--soft)]">
+                      {item.handle}
+                    </p>
+                  </a>
+                </SpotlightCard>
+              ))}
+            </div>
+          </BlurReveal>
+
+          {/* Right: Direct Inquiry Composer with Scope Selector */}
+          <BlurReveal delay={0.06} className="lg:col-span-6">
+            <SpotlightCard className="relative rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-7">
+              <CornerMarks />
+              <h3 className="font-serif text-[21px] text-[var(--fg)]">
+                Send a Quick Note
+              </h3>
+              <p className="mt-1 text-[13px] text-[var(--soft)]">
+                Choose a topic and pre-fill an email directly to {site.email}.
+              </p>
+
+              {/* Interactive Inquiry Scope Selector */}
+              <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                {INQUIRY_SCOPES.map((item) => {
+                  const active = scope === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setScope(item.id)}
+                      className={`rounded-md border px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                        active
+                          ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--bg)] font-medium"
+                          : "border-[var(--line)] bg-[var(--bg)] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--fg)]"
+                      }`}
+                    >
+                      {item.id}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <form onSubmit={handleSend} className="mt-5 space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="contact-name"
+                      className="mb-1.5 block font-mono text-[10.5px] text-[var(--soft)]"
+                    >
+                      Name
+                    </label>
+                    <input
+                      id="contact-name"
+                      type="text"
+                      required
+                      value={senderName}
+                      onChange={(e) => setSenderName(e.target.value)}
+                      placeholder="Your name"
+                      className="w-full rounded-md border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2 text-[13px] text-[var(--fg)] placeholder:text-[var(--soft)] focus:border-[var(--line-strong)] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="contact-email"
+                      className="mb-1.5 block font-mono text-[10.5px] text-[var(--soft)]"
+                    >
+                      Email
+                    </label>
+                    <input
+                      id="contact-email"
+                      type="email"
+                      required
+                      value={senderEmail}
+                      onChange={(e) => setSenderEmail(e.target.value)}
+                      placeholder="you@company.com"
+                      className="w-full rounded-md border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2 text-[13px] text-[var(--fg)] placeholder:text-[var(--soft)] focus:border-[var(--line-strong)] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="contact-message"
+                    className="mb-1.5 block font-mono text-[10.5px] text-[var(--soft)]"
+                  >
+                    Project or Role Details
+                  </label>
+                  <textarea
+                    id="contact-message"
+                    rows={4}
+                    required
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder={activeScope.placeholder}
+                    className="w-full rounded-md border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 text-[13px] text-[var(--fg)] placeholder:text-[var(--soft)] focus:border-[var(--line-strong)] focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <Magnetic strength={0.14} className="inline-block">
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-2 rounded-md bg-[var(--fg)] px-5 py-2.5 text-[13px] font-semibold text-[var(--bg)] transition-opacity hover:opacity-90 cursor-pointer"
+                    >
+                      <Send className="size-3.5" />
+                      <span>Compose Email</span>
+                    </button>
+                  </Magnetic>
+
+                  {onAskAI && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onAskAI(
+                          `How is Shubham's availability for a ${scope.toLowerCase()} opportunity, and which of his projects are most relevant?`
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-2 py-2 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:text-[var(--fg)] cursor-pointer"
+                    >
+                      <ShubhLogoIcon className="size-4" />
+                      <span>Ask Shubh first</span>
+                    </button>
+                  )}
+                </div>
+              </form>
+            </SpotlightCard>
+          </BlurReveal>
+        </div>
+      </Container>
+    </section>
+  );
+}
