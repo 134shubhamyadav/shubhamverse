@@ -22,11 +22,6 @@ function getGeminiClient(): GoogleGenAI {
   }
   return new GoogleGenAI({
     apiKey,
-    httpOptions: {
-      headers: {
-        "User-Agent": "aistudio-build",
-      },
-    },
   });
 }
 
@@ -98,7 +93,7 @@ function formatApiError(err: unknown): { status: number; message: string } {
     return {
       status: 503,
       message:
-        "Gemini API key is not configured. Open Settings > Secrets in AI Studio to attach your API key.",
+        "Gemini API key is not configured. Set GEMINI_API_KEY in your .env file.",
     };
   }
   const lower = raw.toLowerCase();

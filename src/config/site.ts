@@ -133,9 +133,9 @@ export const defaultSite: PortfolioConfig = {
   tagline:
     "Computer Engineering student in Mumbai building production full-stack platforms, civic & railway data engines, mobile apps, and multi-agent AI tools — from RailGrid India and VoiceKhata to BrutalAudit and NetaLens.",
   profileImages: [
-    "/assets/aistudio/image_2e0fc25d.png",
-    "/assets/aistudio/image_33d7fc51.png",
-    "/assets/aistudio/image_40f8625f.png",
+    "/assets/media/image_2e0fc25d.png",
+    "/assets/media/image_33d7fc51.png",
+    "/assets/media/image_40f8625f.png",
   ],
   summary: [
     "Computer Engineering student passionate about Full Stack Development, Java, and AI-powered applications. Experienced in building real-world platforms across React, Next.js, TypeScript, Node.js, MongoDB, Supabase, Firebase, and Flutter.",
@@ -239,7 +239,7 @@ export const defaultSite: PortfolioConfig = {
       ],
       certificateId: "BHPL-2026-111337",
       certificateDate: "26/08/2026",
-      certificateImage: "/assets/aistudio/image_efa026f1.png",
+      certificateImage: "/assets/media/image_efa026f1.png",
       highlightsNote: "Certificate of Completion Awarded",
     },
     {
@@ -255,7 +255,7 @@ export const defaultSite: PortfolioConfig = {
         "Structured clean, reusable front-end modules and internship project documentation",
       ],
       certificateDate: "21/07/2026",
-      certificateImage: "/assets/aistudio/image_295c17e6.png",
+      certificateImage: "/assets/media/image_295c17e6.png",
       highlightsNote: "Certificate of Internship Awarded",
     },
   ],
@@ -293,7 +293,7 @@ export const defaultSite: PortfolioConfig = {
         "Awarded upon completing the 90-day Android App Development internship (25 May – 24 August 2026) after delivering four native Android applications.",
       credentialId: "BHPL-2026-111337",
       issueDate: "26/08/2026",
-      image: "/assets/aistudio/image_efa026f1.png",
+      image: "/assets/media/image_efa026f1.png",
     },
     {
       id: "inamigos-web-dev-2026",
@@ -303,7 +303,7 @@ export const defaultSite: PortfolioConfig = {
       summary:
         "Acknowledges successful completion of the Web Development Internship building responsive web interfaces and structured front-end modules for community outreach programs.",
       issueDate: "21/07/2026",
-      image: "/assets/aistudio/image_295c17e6.png",
+      image: "/assets/media/image_295c17e6.png",
     },
     {
       id: "aws-compute-services",
@@ -313,7 +313,7 @@ export const defaultSite: PortfolioConfig = {
       summary:
         "Covered AWS compute options across virtual servers, container orchestration, and serverless execution models for scalable cloud workloads.",
       issueDate: "June 18, 2026",
-      image: "/assets/aistudio/image_d78eebc8.png",
+      image: "/assets/media/image_d78eebc8.png",
     },
     {
       id: "aws-cloud-practitioner",
@@ -323,7 +323,7 @@ export const defaultSite: PortfolioConfig = {
       summary:
         "Foundational understanding of AWS global infrastructure, compute, storage, IAM security, networking, and cloud deployment models.",
       issueDate: "June 12, 2026",
-      image: "/assets/aistudio/image_f6a881c7.png",
+      image: "/assets/media/image_f6a881c7.png",
     },
     {
       id: "aws-genai",
@@ -333,7 +333,7 @@ export const defaultSite: PortfolioConfig = {
       summary:
         "Explored foundation models, practical generative AI use cases, responsible deployment trade-offs, and integrating AI into software products.",
       issueDate: "June 12, 2026",
-      image: "/assets/aistudio/image_ebb3433d.png",
+      image: "/assets/media/image_ebb3433d.png",
     },
   ],
   projects: [
