@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, useScroll, useTransform } from "motion/react";
+import { motion, useInView, useScroll, useTransform } from "motion/react";
 import { ArrowUp, ArrowUpRight } from "lucide-react";
 import { Container } from "@/src/components/Layout";
 import { Magnetic } from "@/src/components/MotionPrimitives";
@@ -21,14 +21,17 @@ const FOOTER_LINKS: Array<{
 export function Footer() {
   const { site, navigate } = usePortfolio();
   const [localTime, setLocalTime] = useState("");
+  const [signReplay, setSignReplay] = useState(0);
   const footerRef = useRef<HTMLElement>(null);
+  const signatureRef = useRef<HTMLDivElement>(null);
+  const signatureInView = useInView(signatureRef, { once: true, amount: 0.05 });
 
   const { scrollYProgress } = useScroll({
     target: footerRef,
     offset: ["start end", "end end"],
   });
-  const wordmarkY = useTransform(scrollYProgress, [0, 1], [28, 0]);
-  const wordmarkOpacity = useTransform(scrollYProgress, [0, 0.75, 1], [0.25, 0.85, 1]);
+  const wordmarkY = useTransform(scrollYProgress, [0, 1], [18, 0]);
+  const wordmarkOpacity = useTransform(scrollYProgress, [0, 0.7, 1], [0.5, 0.92, 1]);
 
   useEffect(() => {
     const updateClock = () => {
@@ -141,14 +144,102 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Signature Edge-to-Edge Editorial Wordmark */}
-        <div className="mt-10 overflow-hidden border-t border-[var(--line)] pt-7 sm:mt-12 sm:pt-8">
-          <motion.p
-            style={{ y: wordmarkY, opacity: wordmarkOpacity }}
-            className="select-none text-center font-serif font-medium leading-[0.88] tracking-[-0.045em] text-[var(--fg)]/92 whitespace-nowrap text-[clamp(2.55rem,11.2vw,8.4rem)]"
-          >
-            {site.name}
-          </motion.p>
+        {/* Handwritten Calligraphic Signature Mark */}
+        <div
+          ref={signatureRef}
+          className="mt-10 overflow-hidden border-t border-[var(--line)] pt-9 pb-2 sm:mt-12 sm:pt-11"
+        >
+          <div className="flex flex-col items-center">
+            <motion.button
+              type="button"
+              onClick={() => setSignReplay((n) => n + 1)}
+              title="Click to replay signature"
+              aria-label={`Handwritten signature of ${site.name}`}
+              style={{ y: wordmarkY, opacity: wordmarkOpacity }}
+              className="group relative flex max-w-full flex-col items-center bg-transparent px-2 py-1 text-[var(--fg)] focus-visible:outline-none cursor-pointer"
+            >
+              <div className="relative inline-block max-w-full">
+                {/* Layout spacer preserving exact intrinsic signature dimensions */}
+                <span
+                  aria-hidden="true"
+                  className="font-signature block invisible select-none whitespace-nowrap px-6 py-2 leading-[1.08] text-[clamp(3.2rem,10.2vw,7.8rem)]"
+                >
+                  {site.name}
+                </span>
+
+                {/* Left-to-right fountain-pen ink reveal */}
+                <motion.div
+                  key={`sig-ink-${signReplay}`}
+                  initial={{ width: "0%" }}
+                  animate={signatureInView ? { width: "100%" } : { width: "0%" }}
+                  transition={{
+                    duration: 1.3,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="absolute inset-y-0 left-0 overflow-hidden"
+                >
+                  <span className="font-signature block select-none whitespace-nowrap px-6 py-2 leading-[1.08] text-[var(--fg)] text-[clamp(3.2rem,10.2vw,7.8rem)] -rotate-[1.6deg]">
+                    {site.name}
+                  </span>
+                </motion.div>
+              </div>
+
+              <svg
+                key={`sig-flourish-${signReplay}`}
+                viewBox="0 0 640 36"
+                fill="none"
+                aria-hidden="true"
+                className="-mt-3 w-[min(88%,520px)] h-auto text-[var(--fg)]"
+              >
+                <motion.path
+                  d="M 28 24 C 164 8, 368 4, 612 16"
+                  stroke="currentColor"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeOpacity="0.78"
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={
+                    signatureInView
+                      ? { pathLength: 1, opacity: 1 }
+                      : { pathLength: 0, opacity: 0 }
+                  }
+                  transition={{
+                    pathLength: {
+                      duration: 0.78,
+                      delay: 0.72,
+                      ease: [0.22, 1, 0.36, 1],
+                    },
+                    opacity: { duration: 0.15, delay: 0.7 },
+                  }}
+                />
+                <motion.path
+                  d="M 164 31 C 278 21, 408 19, 518 25"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  strokeOpacity="0.48"
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={
+                    signatureInView
+                      ? { pathLength: 1, opacity: 1 }
+                      : { pathLength: 0, opacity: 0 }
+                  }
+                  transition={{
+                    pathLength: {
+                      duration: 0.56,
+                      delay: 0.98,
+                      ease: [0.22, 1, 0.36, 1],
+                    },
+                    opacity: { duration: 0.15, delay: 0.96 },
+                  }}
+                />
+              </svg>
+            </motion.button>
+
+            <p className="mt-3 font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--soft)]">
+              Signed · {site.location}
+            </p>
+          </div>
         </div>
       </Container>
     </footer>
