@@ -5,7 +5,7 @@ export type RouteKey = "home" | "projects" | "background" | "skills" | "contact"
 export type ThemeMode = "dark" | "light";
 
 const STORAGE_KEY_CONFIG = "shubham_portfolio_config_v11";
-const STORAGE_KEY_THEME = "shubham_portfolio_theme_v2";
+const STORAGE_KEY_THEME = "shubham_portfolio_theme_v3";
 
 interface PortfolioContextValue {
   site: PortfolioConfig;
@@ -80,7 +80,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-    return "dark";
+    return "light";
   });
 
   const [route, setRoute] = useState<RouteKey>(() => parseHashRoute().route);

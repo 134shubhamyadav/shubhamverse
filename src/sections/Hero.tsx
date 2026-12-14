@@ -122,7 +122,7 @@ export function Hero({
               initial={{ opacity: 0, y: -6, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-[var(--line-strong)]/80 bg-[var(--card)]/65 px-4 py-1.5 text-[12.5px] text-[var(--muted)] shadow-[0_8px_28px_rgba(0,0,0,0.12)] ring-1 ring-inset ring-white/10 backdrop-blur-xl"
+              className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-[var(--line-strong)]/65 bg-[var(--card)]/75 px-4 py-1.5 text-[12.5px] text-[var(--muted)] shadow-[0_8px_24px_rgba(17,17,19,0.06)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.22)] ring-1 ring-inset ring-white/60 dark:ring-white/10 backdrop-blur-xl"
             >
               <span>
                 Hey, you&apos;re the{" "}

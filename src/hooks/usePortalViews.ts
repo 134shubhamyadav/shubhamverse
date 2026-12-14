@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 
 const SESSION_KEY = "shubham_portal_visitor_num_v1";
+const LOCAL_FALLBACK_KEY = "shubham_portal_local_views_v1";
+
+// Global CORS-enabled atomic counter namespace for static deployments (e.g. Vercel)
+const COUNTER_API_BASE =
+  "https://api.counterapi.dev/v1/shubhamyadav-portfolio-live/visits";
 
 export const TWO_WORD_NOTES = [
   "Stay curious.",
@@ -31,6 +36,95 @@ export interface PortalViewsData {
   totalViews: number | null;
   note: string;
   loading: boolean;
+}
+
+async function fetchJsonSafe<T>(
+  url: string,
+  init?: RequestInit,
+  timeoutMs = 4500
+): Promise<T | null> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    if (!res.ok) return null;
+    const ct = res.headers.get("content-type") || "";
+    if (!ct.includes("application/json")) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function hitLiveCounter(): Promise<{
+  visitorNumber: number;
+  totalViews: number;
+} | null> {
+  // 1. Try local Express backend (/api/views/hit)
+  const localApi = await fetchJsonSafe<{
+    totalViews?: number;
+    visitorNumber?: number;
+  }>("/api/views/hit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  if (localApi && typeof localApi.totalViews === "number" && localApi.totalViews > 0) {
+    const assigned =
+      typeof localApi.visitorNumber === "number" && localApi.visitorNumber > 0
+        ? localApi.visitorNumber
+        : localApi.totalViews;
+    return {
+      visitorNumber: assigned,
+      totalViews: Math.max(localApi.totalViews, assigned),
+    };
+  }
+
+  // 2. Static deployment fallback (Vercel): live global CounterAPI
+  const remoteUp = await fetchJsonSafe<{ count?: number }>(
+    `${COUNTER_API_BASE}/up`,
+    { cache: "no-store" }
+  );
+  if (remoteUp && typeof remoteUp.count === "number" && remoteUp.count > 0) {
+    return {
+      visitorNumber: remoteUp.count,
+      totalViews: remoteUp.count,
+    };
+  }
+
+  return null;
+}
+
+async function readLiveCounter(): Promise<number | null> {
+  // 1. Try local Express backend (/api/views)
+  const localApi = await fetchJsonSafe<{ totalViews?: number }>("/api/views", {
+    cache: "no-store",
+  });
+  if (localApi && typeof localApi.totalViews === "number" && localApi.totalViews > 0) {
+    return localApi.totalViews;
+  }
+
+  // 2. Static deployment fallback (Vercel): read global CounterAPI
+  const remoteRead = await fetchJsonSafe<{ count?: number }>(COUNTER_API_BASE, {
+    cache: "no-store",
+  });
+  if (remoteRead && typeof remoteRead.count === "number" && remoteRead.count > 0) {
+    return remoteRead.count;
+  }
+
+  return null;
+}
+
+function incrementLocalFallback(): number {
+  try {
+    const prev = Number(localStorage.getItem(LOCAL_FALLBACK_KEY) || "0");
+    const next = Number.isFinite(prev) && prev >= 0 ? Math.floor(prev) + 1 : 1;
+    localStorage.setItem(LOCAL_FALLBACK_KEY, String(next));
+    return next;
+  } catch {
+    return 1;
+  }
 }
 
 export function usePortalViews(): PortalViewsData {
@@ -71,38 +165,19 @@ export function usePortalViews(): PortalViewsData {
     const sync = async () => {
       try {
         if (existing !== null) {
-          const res = await fetch("/api/views", { cache: "no-store" });
-          if (!res.ok) return;
-          const data = (await res.json()) as { totalViews?: number };
+          const liveTotal = await readLiveCounter();
           if (cancelled) return;
-          const liveTotal =
-            typeof data.totalViews === "number" && data.totalViews > 0
-              ? data.totalViews
-              : existing;
           setVisitorNumber(existing);
-          setTotalViews(Math.max(liveTotal, existing));
+          setTotalViews(
+            liveTotal !== null ? Math.max(liveTotal, existing) : existing
+          );
           setLoading(false);
         } else {
-          const res = await fetch("/api/views/hit", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-          });
-          if (!res.ok) return;
-          const data = (await res.json()) as {
-            totalViews?: number;
-            visitorNumber?: number;
-          };
+          const hit = await hitLiveCounter();
           if (cancelled) return;
-          const assigned =
-            typeof data.visitorNumber === "number" && data.visitorNumber > 0
-              ? data.visitorNumber
-              : typeof data.totalViews === "number" && data.totalViews > 0
-              ? data.totalViews
-              : 1;
-          const liveTotal =
-            typeof data.totalViews === "number" && data.totalViews >= assigned
-              ? data.totalViews
-              : assigned;
+
+          const assigned = hit ? hit.visitorNumber : incrementLocalFallback();
+          const liveTotal = hit ? hit.totalViews : assigned;
 
           try {
             sessionStorage.setItem(SESSION_KEY, String(assigned));
@@ -115,6 +190,11 @@ export function usePortalViews(): PortalViewsData {
         }
       } catch {
         if (!cancelled) {
+          const fallbackNum = existing ?? incrementLocalFallback();
+          setVisitorNumber(fallbackNum);
+          setTotalViews((prev) =>
+            prev !== null ? Math.max(prev, fallbackNum) : fallbackNum
+          );
           setLoading(false);
         }
       }
@@ -125,18 +205,13 @@ export function usePortalViews(): PortalViewsData {
     // Gentle live refresh while tab is visible
     const poll = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      fetch("/api/views", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data: { totalViews?: number } | null) => {
-          if (!cancelled && data && typeof data.totalViews === "number" && data.totalViews > 0) {
-            setTotalViews((prev) =>
-              prev !== null ? Math.max(prev, data.totalViews!) : data.totalViews!
-            );
-          }
-        })
-        .catch(() => {
-          // ignore transient errors
-        });
+      void readLiveCounter().then((liveTotal) => {
+        if (!cancelled && liveTotal !== null) {
+          setTotalViews((prev) =>
+            prev !== null ? Math.max(prev, liveTotal) : liveTotal
+          );
+        }
+      });
     }, 45_000);
 
     return () => {
