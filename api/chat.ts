@@ -15,6 +15,13 @@ Identity & Style Rules:
 - If asked something not in this portfolio, honestly say that detail isn't in Shubham's portfolio and share his email (shubhamyadavcodes@gmail.com).`;
 
 async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const preParsed = (req as IncomingMessage & { body?: unknown }).body;
+  if (preParsed && typeof preParsed === "object") {
+    return preParsed as Record<string, unknown>;
+  }
+  if (typeof preParsed === "string") {
+    return preParsed ? (JSON.parse(preParsed) as Record<string, unknown>) : {};
+  }
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
