@@ -22,11 +22,6 @@ function getGeminiClient(): GoogleGenAI {
   }
   return new GoogleGenAI({
     apiKey,
-    httpOptions: {
-      headers: {
-        "User-Agent": "aistudio-build",
-      },
-    },
   });
 }
 
@@ -98,7 +93,7 @@ function formatApiError(err: unknown): { status: number; message: string } {
     return {
       status: 503,
       message:
-        "Gemini API key is not configured. Open Settings > Secrets in AI Studio to attach your API key.",
+        "Gemini API key is not configured. Set GEMINI_API_KEY in your .env file.",
     };
   }
   const lower = raw.toLowerCase();
@@ -177,6 +172,429 @@ function checkRateLimit(clientKey: string): boolean {
   return true;
 }
 
+const DATA_DIR = path.resolve(__dirname, ".data");
+const VIEWS_FILE = path.join(DATA_DIR, "portal-views.json");
+
+interface PortalViewsState {
+  totalViews: number;
+  updatedAt: string;
+}
+
+function loadPortalViews(): PortalViewsState {
+  try {
+    if (fs.existsSync(VIEWS_FILE)) {
+      const raw = fs.readFileSync(VIEWS_FILE, "utf-8");
+      const parsed = JSON.parse(raw) as Partial<PortalViewsState>;
+      if (typeof parsed.totalViews === "number" && Number.isFinite(parsed.totalViews) && parsed.totalViews >= 0) {
+        return {
+          totalViews: Math.floor(parsed.totalViews),
+          updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : new Date().toISOString(),
+        };
+      }
+    }
+  } catch {
+    // Fall back to clean initial state if unreadable
+  }
+  return { totalViews: 0, updatedAt: new Date().toISOString() };
+}
+
+function savePortalViews(state: PortalViewsState): void {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const tmpFile = `${VIEWS_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(state, null, 2), "utf-8");
+    fs.renameSync(tmpFile, VIEWS_FILE);
+  } catch {
+    // Keep in-memory state if filesystem is read-only
+  }
+}
+
+const portalViewsState: PortalViewsState = loadPortalViews();
+const recentViewHits = new Map<string, number>();
+const VIEW_HIT_COOLDOWN_MS = 3500;
+
+const GITHUB_OWNER = "134shubhamyadav";
+const VERIFIED_PROJECT_REPOS: Array<{
+  id: string;
+  repoName: string;
+  title: string;
+  primaryLanguage: string;
+  defaultStars: number;
+  defaultSizeKb: number;
+}> = [
+  {
+    id: "railgrid-india",
+    repoName: "railgrid-india",
+    title: "RailGrid India",
+    primaryLanguage: "TypeScript",
+    defaultStars: 2,
+    defaultSizeKb: 4820,
+  },
+  {
+    id: "voicekhata",
+    repoName: "VoiceKhata",
+    title: "VoiceKhata",
+    primaryLanguage: "TypeScript",
+    defaultStars: 2,
+    defaultSizeKb: 2640,
+  },
+  {
+    id: "brutalaudit",
+    repoName: "BrutalAudit",
+    title: "BrutalAudit",
+    primaryLanguage: "TypeScript",
+    defaultStars: 0,
+    defaultSizeKb: 3190,
+  },
+  {
+    id: "netalens",
+    repoName: "NetaLens",
+    title: "NetaLens",
+    primaryLanguage: "TypeScript",
+    defaultStars: 0,
+    defaultSizeKb: 1840,
+  },
+  {
+    id: "advenza",
+    repoName: "Advenza",
+    title: "Advenza",
+    primaryLanguage: "JavaScript",
+    defaultStars: 2,
+    defaultSizeKb: 2150,
+  },
+  {
+    id: "negotiate",
+    repoName: "NegotiAte",
+    title: "NegotiAte",
+    primaryLanguage: "TypeScript",
+    defaultStars: 0,
+    defaultSizeKb: 1290,
+  },
+];
+
+interface WeeklyBucket {
+  weekKey: string;
+  week: string;
+  commits: number;
+}
+
+interface WeekdayBucket {
+  day: string;
+  commits: number;
+}
+
+interface LanguageSlice {
+  name: string;
+  bytes: number;
+  percent: number;
+}
+
+interface RecentCommitItem {
+  sha: string;
+  message: string;
+  date: string;
+  url: string;
+}
+
+interface RepoAnalyticsRecord {
+  id: string;
+  repoName: string;
+  title: string;
+  htmlUrl: string;
+  stars: number;
+  forks: number;
+  openIssues: number;
+  watchers: number;
+  sizeKb: number;
+  primaryLanguage: string;
+  defaultBranch: string;
+  pushedAt: string | null;
+  totalCommits: number;
+  weeklyCommits: WeeklyBucket[];
+  weekdayCommits: WeekdayBucket[];
+  languages: LanguageSlice[];
+  recentCommits: RecentCommitItem[];
+  source: "live" | "fallback";
+}
+
+interface GithubAnalyticsPayload {
+  owner: string;
+  fetchedAt: string;
+  source: "live" | "partial" | "fallback";
+  repos: RepoAnalyticsRecord[];
+  combinedWeekly: WeeklyBucket[];
+}
+
+const ANALYTICS_CACHE_TTL_MS = 15 * 60 * 1000;
+let analyticsCache: { expiresAt: number; payload: GithubAnalyticsPayload } | null = null;
+
+function build12WeekBucketsFromAnchor(
+  anchorDate: Date
+): Array<{ start: Date; end: Date; weekKey: string; week: string }> {
+  const day = anchorDate.getUTCDay();
+  const diffToMonday = (day + 6) % 7;
+  const anchorMonday = new Date(
+    Date.UTC(
+      anchorDate.getUTCFullYear(),
+      anchorDate.getUTCMonth(),
+      anchorDate.getUTCDate() - diffToMonday
+    )
+  );
+
+  const buckets: Array<{ start: Date; end: Date; weekKey: string; week: string }> = [];
+  for (let i = 11; i >= 0; i--) {
+    const start = new Date(anchorMonday.getTime() - i * 7 * 86400_000);
+    const end = new Date(start.getTime() + 7 * 86400_000);
+    const weekKey = start.toISOString().slice(0, 10);
+    const week = start.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+    buckets.push({ start, end, weekKey, week });
+  }
+  return buckets;
+}
+
+function buildGithubHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "shubham-portfolio-analytics",
+  };
+  if (process.env.GITHUB_TOKEN) {
+    headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  }
+  return headers;
+}
+
+async function fetchGithubJson<T>(url: string): Promise<T | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5500);
+  try {
+    const response = await fetch(url, {
+      headers: buildGithubHeaders(),
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as T;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchGithubAnalytics(): Promise<GithubAnalyticsPayload> {
+  const now = Date.now();
+  if (analyticsCache && analyticsCache.expiresAt > now) {
+    return analyticsCache.payload;
+  }
+
+  const weekdayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+  type GhRepoRaw = {
+    name?: string;
+    html_url?: string;
+    stargazers_count?: number;
+    forks_count?: number;
+    open_issues_count?: number;
+    watchers_count?: number;
+    size?: number;
+    language?: string | null;
+    default_branch?: string;
+    pushed_at?: string;
+  };
+
+  type GhCommitRaw = {
+    sha?: string;
+    html_url?: string;
+    commit?: {
+      message?: string;
+      author?: { date?: string };
+      committer?: { date?: string };
+    };
+  };
+
+  const userRepos = await fetchGithubJson<GhRepoRaw[]>(
+    `https://api.github.com/users/${GITHUB_OWNER}/repos?per_page=100&sort=updated`
+  );
+
+  const repoMap = new Map<string, GhRepoRaw>();
+  if (Array.isArray(userRepos)) {
+    for (const r of userRepos) {
+      if (r?.name) {
+        repoMap.set(r.name.toLowerCase(), r);
+      }
+    }
+  }
+
+  let liveCount = 0;
+  const allCommitTimestamps: number[] = [];
+
+  const repoResults = await Promise.all(
+    VERIFIED_PROJECT_REPOS.map(async (meta): Promise<RepoAnalyticsRecord> => {
+      const ghRepo = repoMap.get(meta.repoName.toLowerCase());
+      const [commitsRaw, languagesRaw] = await Promise.all([
+        fetchGithubJson<GhCommitRaw[]>(
+          `https://api.github.com/repos/${GITHUB_OWNER}/${encodeURIComponent(meta.repoName)}/commits?per_page=80`
+        ),
+        fetchGithubJson<Record<string, number>>(
+          `https://api.github.com/repos/${GITHUB_OWNER}/${encodeURIComponent(meta.repoName)}/languages`
+        ),
+      ]);
+
+      const weekdayCounts = weekdayLabels.map((day) => ({ day, commits: 0 }));
+      const recentCommits: RecentCommitItem[] = [];
+      const parsedCommitDates: Date[] = [];
+
+      const hasLiveData = Boolean(ghRepo || Array.isArray(commitsRaw));
+      if (hasLiveData) {
+        liveCount += 1;
+      }
+
+      let totalCommits = 0;
+      if (Array.isArray(commitsRaw)) {
+        totalCommits = commitsRaw.length;
+        for (const c of commitsRaw) {
+          const dateStr = c.commit?.author?.date || c.commit?.committer?.date || "";
+          if (dateStr) {
+            const dt = new Date(dateStr);
+            if (!Number.isNaN(dt.getTime())) {
+              parsedCommitDates.push(dt);
+              allCommitTimestamps.push(dt.getTime());
+              const monIdx = (dt.getUTCDay() + 6) % 7;
+              weekdayCounts[monIdx].commits += 1;
+            }
+          }
+          if (recentCommits.length < 6 && c.sha && c.commit?.message) {
+            recentCommits.push({
+              sha: c.sha.slice(0, 7),
+              message: c.commit.message.split("\n")[0].slice(0, 96),
+              date: dateStr,
+              url:
+                c.html_url ||
+                `https://github.com/${GITHUB_OWNER}/${meta.repoName}/commit/${c.sha}`,
+            });
+          }
+        }
+      }
+
+      // Anchor 12-week timeline to latest commit date (or pushedAt, or today)
+      const latestTs =
+        parsedCommitDates.length > 0
+          ? Math.max(...parsedCommitDates.map((d) => d.getTime()))
+          : ghRepo?.pushed_at
+          ? new Date(ghRepo.pushed_at).getTime()
+          : Date.now();
+      const repoWeekBuckets = build12WeekBucketsFromAnchor(
+        new Date(Number.isFinite(latestTs) ? latestTs : Date.now())
+      );
+      const weeklyCounts = repoWeekBuckets.map((b) => ({
+        weekKey: b.weekKey,
+        week: b.week,
+        commits: 0,
+      }));
+      for (const dt of parsedCommitDates) {
+        const ts = dt.getTime();
+        for (let i = 0; i < repoWeekBuckets.length; i++) {
+          if (ts >= repoWeekBuckets[i].start.getTime() && ts < repoWeekBuckets[i].end.getTime()) {
+            weeklyCounts[i].commits += 1;
+            break;
+          }
+        }
+      }
+
+      const languages: LanguageSlice[] = [];
+      if (languagesRaw && typeof languagesRaw === "object") {
+        const entries = Object.entries(languagesRaw).filter(
+          ([, bytes]) => typeof bytes === "number" && bytes > 0
+        );
+        const sumBytes = entries.reduce((acc, [, b]) => acc + b, 0);
+        if (sumBytes > 0) {
+          entries
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 5)
+            .forEach(([name, bytes]) => {
+              languages.push({
+                name,
+                bytes,
+                percent: Math.round((bytes / sumBytes) * 1000) / 10,
+              });
+            });
+        }
+      }
+
+      if (languages.length === 0) {
+        languages.push({
+          name: ghRepo?.language || meta.primaryLanguage,
+          bytes: 0,
+          percent: 100,
+        });
+      }
+
+      return {
+        id: meta.id,
+        repoName: meta.repoName,
+        title: meta.title,
+        htmlUrl: ghRepo?.html_url || `https://github.com/${GITHUB_OWNER}/${meta.repoName}`,
+        stars: typeof ghRepo?.stargazers_count === "number" ? ghRepo.stargazers_count : meta.defaultStars,
+        forks: typeof ghRepo?.forks_count === "number" ? ghRepo.forks_count : 0,
+        openIssues: typeof ghRepo?.open_issues_count === "number" ? ghRepo.open_issues_count : 0,
+        watchers: typeof ghRepo?.watchers_count === "number" ? ghRepo.watchers_count : meta.defaultStars,
+        sizeKb: typeof ghRepo?.size === "number" ? ghRepo.size : meta.defaultSizeKb,
+        primaryLanguage: ghRepo?.language || meta.primaryLanguage,
+        defaultBranch: ghRepo?.default_branch || "main",
+        pushedAt: ghRepo?.pushed_at || null,
+        totalCommits,
+        weeklyCommits: weeklyCounts,
+        weekdayCommits: weekdayCounts,
+        languages,
+        recentCommits,
+        source: hasLiveData ? "live" : "fallback",
+      };
+    })
+  );
+
+  const globalLatestTs =
+    allCommitTimestamps.length > 0 ? Math.max(...allCommitTimestamps) : Date.now();
+  const globalWeekBuckets = build12WeekBucketsFromAnchor(new Date(globalLatestTs));
+  const combinedWeekly: WeeklyBucket[] = globalWeekBuckets.map((b) => ({
+    weekKey: b.weekKey,
+    week: b.week,
+    commits: 0,
+  }));
+  for (const ts of allCommitTimestamps) {
+    for (let i = 0; i < globalWeekBuckets.length; i++) {
+      if (ts >= globalWeekBuckets[i].start.getTime() && ts < globalWeekBuckets[i].end.getTime()) {
+        combinedWeekly[i].commits += 1;
+        break;
+      }
+    }
+  }
+
+  const payload: GithubAnalyticsPayload = {
+    owner: GITHUB_OWNER,
+    fetchedAt: new Date().toISOString(),
+    source:
+      liveCount === VERIFIED_PROJECT_REPOS.length
+        ? "live"
+        : liveCount > 0
+        ? "partial"
+        : "fallback",
+    repos: repoResults,
+    combinedWeekly,
+  };
+
+  analyticsCache = {
+    expiresAt: now + (liveCount > 0 ? ANALYTICS_CACHE_TTL_MS : 2 * 60 * 1000),
+    payload,
+  };
+
+  return payload;
+}
+
 async function startServer() {
   const app = express();
   app.set("trust proxy", 1);
@@ -184,6 +602,53 @@ async function startServer() {
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true });
+  });
+
+  app.get("/api/views", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      totalViews: portalViewsState.totalViews,
+      updatedAt: portalViewsState.updatedAt,
+    });
+  });
+
+  app.post("/api/views/hit", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const clientIp = req.ip || req.socket.remoteAddress || "unknown";
+    const now = Date.now();
+    const lastHit = recentViewHits.get(clientIp) ?? 0;
+
+    if (now - lastHit >= VIEW_HIT_COOLDOWN_MS || portalViewsState.totalViews === 0) {
+      portalViewsState.totalViews += 1;
+      portalViewsState.updatedAt = new Date(now).toISOString();
+      recentViewHits.set(clientIp, now);
+      savePortalViews(portalViewsState);
+
+      if (recentViewHits.size > 500) {
+        for (const [k, ts] of recentViewHits) {
+          if (now - ts > VIEW_HIT_COOLDOWN_MS * 4) {
+            recentViewHits.delete(k);
+          }
+        }
+      }
+    }
+
+    res.json({
+      totalViews: portalViewsState.totalViews,
+      visitorNumber: portalViewsState.totalViews,
+      updatedAt: portalViewsState.updatedAt,
+    });
+  });
+
+  app.get("/api/github/analytics", async (_req, res) => {
+    try {
+      const payload = await fetchGithubAnalytics();
+      res.json(payload);
+    } catch {
+      res.status(502).json({
+        error: "Unable to load GitHub repository analytics right now.",
+      });
+    }
   });
 
   app.post("/api/chat", async (req, res) => {

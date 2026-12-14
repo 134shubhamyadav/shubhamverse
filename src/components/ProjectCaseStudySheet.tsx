@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, Network, Star, Users, X } from "lucide-react";
 import { ShubhLogoIcon } from "@/src/components/Icons";
@@ -19,11 +19,13 @@ export function ProjectCaseStudySheet({
   onCollaborate?: (project: Project) => void;
 }) {
   const scrollBodyRef = useRef<HTMLDivElement>(null);
+  const [readProgress, setReadProgress] = useState(0);
 
   useBodyScrollLock(Boolean(project));
 
   useEffect(() => {
     if (!project) return;
+    setReadProgress(0);
     if (scrollBodyRef.current) {
       scrollBodyRef.current.scrollTop = 0;
     }
@@ -33,6 +35,17 @@ export function ProjectCaseStudySheet({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [project, onClose]);
+
+  const handleScrollProgress = () => {
+    const el = scrollBodyRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollHeight - el.clientHeight;
+    if (maxScroll <= 0) {
+      setReadProgress(0);
+      return;
+    }
+    setReadProgress(Math.min(1, Math.max(0, el.scrollTop / maxScroll)));
+  };
 
   const isDeveloping = project?.status === "In Development";
 
@@ -62,8 +75,8 @@ export function ProjectCaseStudySheet({
             aria-label={`${project.title} case study`}
             className="flex h-full max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden border-l border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl"
           >
-            {/* Header */}
-            <div className="shrink-0 flex items-start justify-between gap-4 border-b border-[var(--line)] bg-[var(--card)] px-6 py-5">
+            {/* Header + Reading Progress Hairline */}
+            <div className="relative shrink-0 flex items-start justify-between gap-4 border-b border-[var(--line)] bg-[var(--card)] px-6 py-5">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] text-[var(--soft)]">
                   <span>{project.domain}</span>
@@ -79,12 +92,6 @@ export function ProjectCaseStudySheet({
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{project.year}</span>
-                  {project.openToCollaborate !== false && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-[var(--muted)]">Open to collaborate</span>
-                    </>
-                  )}
                   {typeof project.stars === "number" && project.stars > 0 && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -110,11 +117,23 @@ export function ProjectCaseStudySheet({
               >
                 <X className="size-4" />
               </button>
+
+              {/* Reading progress hairline */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute right-0 bottom-0 left-0 h-[1.5px] bg-transparent"
+              >
+                <div
+                  className="h-full origin-left bg-[var(--fg)] transition-transform duration-75"
+                  style={{ transform: `scaleX(${readProgress})` }}
+                />
+              </div>
             </div>
 
             {/* Independently Scrollable Body */}
             <div
               ref={scrollBodyRef}
+              onScroll={handleScrollProgress}
               data-lenis-prevent
               tabIndex={0}
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6 space-y-7 focus:outline-none"
@@ -129,35 +148,71 @@ export function ProjectCaseStudySheet({
                 </div>
               )}
 
+              {/* Executive Spec Strip for 2-second recruiter scanning */}
+              <div className="grid grid-cols-2 divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--card)]">
+                <div className="p-3.5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--soft)]">
+                    Status
+                  </p>
+                  <p className="mt-1 font-mono text-[12px] font-medium text-[var(--fg)]">
+                    {isDeveloping ? "Developing" : project.status}
+                  </p>
+                </div>
+                <div className="p-3.5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--soft)]">
+                    Domain
+                  </p>
+                  <p className="mt-1 truncate font-mono text-[12px] text-[var(--fg)]">
+                    {project.domain}
+                  </p>
+                </div>
+                <div className="p-3.5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--soft)]">
+                    Release
+                  </p>
+                  <p className="mt-1 font-mono text-[12px] tabular-nums text-[var(--fg)]">
+                    {project.year}
+                  </p>
+                </div>
+                <div className="p-3.5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--soft)]">
+                    Collaboration
+                  </p>
+                  <p className="mt-1 font-mono text-[12px] text-[var(--fg)]">
+                    {project.openToCollaborate !== false ? "Open" : "Closed"}
+                  </p>
+                </div>
+              </div>
+
               <div>
-                <p className="font-mono text-[11px] text-[var(--soft)]">
-                  01. Overview
+                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--soft)]">
+                  01 · Challenge &amp; Context
                 </p>
-                <p className="mt-2 text-[15px] leading-[1.75] text-[var(--fg)]/92">
+                <p className="mt-2.5 text-[15px] leading-[1.75] text-[var(--fg)]/92">
                   {project.blurb}
                 </p>
               </div>
 
               <div className="border-t border-[var(--line)] pt-6">
-                <p className="font-mono text-[11px] text-[var(--soft)]">
-                  02. Engineering Architecture
+                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--soft)]">
+                  02 · System Architecture
                 </p>
-                <p className="mt-2 text-[14px] leading-[1.75] text-[var(--muted)]">
+                <p className="mt-2.5 text-[14px] leading-[1.75] text-[var(--muted)]">
                   {project.story}
                 </p>
               </div>
 
               <div className="border-t border-[var(--line)] pt-6">
-                <p className="font-mono text-[11px] text-[var(--soft)]">
-                  03. Key Engineering Deliverables
+                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--soft)]">
+                  03 · Verified Outcomes &amp; Deliverables
                 </p>
                 <ol className="mt-3 divide-y divide-[var(--line)] border-y border-[var(--line)]">
                   {project.highlights.map((item, idx) => (
                     <li
                       key={item}
-                      className="flex items-baseline gap-4 py-3 text-[13.5px] leading-relaxed text-[var(--fg)]/88"
+                      className="flex items-baseline gap-4 py-3.5 text-[13.5px] leading-relaxed text-[var(--fg)]/88"
                     >
-                      <span className="font-mono text-[11px] text-[var(--soft)]">
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--soft)]">
                         0{idx + 1}
                       </span>
                       <span>{item}</span>
@@ -167,20 +222,27 @@ export function ProjectCaseStudySheet({
               </div>
 
               <div className="border-t border-[var(--line)] pt-6">
-                <p className="font-mono text-[11px] text-[var(--soft)]">
-                  04. Technology Stack
+                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--soft)]">
+                  04 · Technology Matrix
                 </p>
-                <p className="mt-2 font-mono text-[12.5px] leading-relaxed text-[var(--muted)]">
-                  {project.stack.join("  ·  ")}
-                </p>
+                <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--line)] sm:grid-cols-3">
+                  {project.stack.map((tech) => (
+                    <div
+                      key={tech}
+                      className="bg-[var(--card)] px-3.5 py-2.5 font-mono text-[12px] text-[var(--fg)]/90"
+                    >
+                      {tech}
+                    </div>
+                  ))}
+                </div>
               </div>
 
               {project.openToCollaborate !== false && (
                 <div className="border-t border-[var(--line)] pt-6">
-                  <p className="font-mono text-[11px] text-[var(--soft)]">
-                    05. Collaboration
+                  <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--soft)]">
+                    05 · Open Collaboration
                   </p>
-                  <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="mt-2.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-[13.5px] leading-relaxed text-[var(--muted)]">
                       {isDeveloping
                         ? `${project.title} is currently in active development — open to contributors, architecture reviews, and co-builders.`

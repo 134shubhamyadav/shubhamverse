@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Menu, Moon, Search, Sun, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Container } from "@/src/components/Layout";
-import { Magnetic } from "@/src/components/MotionPrimitives";
 import { usePortfolio, type RouteKey } from "@/src/context/PortfolioContext";
 
 const NAV_LINKS: Array<{ label: string; route: RouteKey }> = [
@@ -77,31 +76,39 @@ export function Nav({ onOpenPalette }: { onOpenPalette: () => void }) {
           })}
         </nav>
 
-        {/* Zone 3: Theme + Command Menu */}
+        {/* Zone 3: Theme + Command Search */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-            className="hidden md:inline-flex size-8 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--chip)] text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--fg)] cursor-pointer"
+            className="hidden md:inline-flex size-9 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--chip)] text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--fg)] cursor-pointer"
           >
             {theme === "dark" ? (
-              <Sun className="size-3.5" />
+              <Sun className="size-4" />
             ) : (
-              <Moon className="size-3.5" />
+              <Moon className="size-4" />
             )}
           </button>
 
-          <Magnetic strength={0.16} className="hidden md:inline-block">
-            <button
-              type="button"
-              onClick={onOpenPalette}
-              className="inline-flex items-center gap-2 rounded-md border border-[var(--line)] bg-[var(--chip)] px-3 py-1.5 font-mono text-[11px] text-[var(--muted)] whitespace-nowrap shrink-0 transition-colors duration-150 hover:border-[var(--line-strong)] hover:text-[var(--fg)] cursor-pointer"
-            >
-              <Search className="size-3" />
-              <span>⌘K</span>
-            </button>
-          </Magnetic>
+          <button
+            type="button"
+            onClick={onOpenPalette}
+            aria-label="Search portfolio"
+            className="hidden md:inline-flex h-9 w-[152px] lg:w-[184px] items-center justify-start gap-2 rounded-lg border border-[var(--line)] bg-[var(--chip)] px-3 text-[12.5px] text-[var(--muted)] whitespace-nowrap shrink-0 transition-colors duration-150 hover:border-[var(--line-strong)] hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
+          >
+            <Search className="size-3.5 shrink-0 text-[var(--soft)]" />
+            <span>Search...</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenPalette}
+            aria-label="Search portfolio"
+            className="inline-flex md:hidden size-9 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--chip)] text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--fg)] cursor-pointer"
+          >
+            <Search className="size-4" />
+          </button>
 
           <button
             type="button"

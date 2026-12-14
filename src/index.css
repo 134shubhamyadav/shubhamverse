@@ -2,39 +2,44 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ------------------------------------------------------------------ */
-/*  Original Monochrome Swiss Editorial Design System                  */
+/*  Monochrome Swiss Architectural Editorial Design System             */
 /* ------------------------------------------------------------------ */
 :root,
 .dark {
-  --bg: #09090b;
-  --fg: #f4f4f2;
+  --bg: #08080a;
+  --fg: #f4f4f0;
   --muted: #a1a1aa;
   --soft: #71717a;
-  --line: rgba(255, 255, 255, 0.09);
+  --line: rgba(255, 255, 255, 0.085);
   --line-strong: rgba(255, 255, 255, 0.22);
   --hatch: rgba(255, 255, 255, 0.032);
-  --hover: rgba(255, 255, 255, 0.045);
+  --hover: rgba(255, 255, 255, 0.048);
   --spotlight: rgba(255, 255, 255, 0.075);
-  --card: #0f0f12;
-  --chip: #16161a;
+  --card: #0e0e11;
+  --chip: #151519;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 18px 40px -24px rgba(0, 0, 0, 0.72);
 
   --font-serif: "Fraunces", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+/* Warm Archival Museum-Paper Light Mode */
 .light {
-  --bg: #fafaf8;
-  --fg: #121214;
-  --muted: #52525b;
+  --bg: #f5f3ee;
+  --fg: #111113;
+  --muted: #4b4b53;
   --soft: #71717a;
-  --line: rgba(0, 0, 0, 0.09);
-  --line-strong: rgba(0, 0, 0, 0.22);
-  --hatch: rgba(0, 0, 0, 0.035);
-  --hover: rgba(0, 0, 0, 0.035);
-  --spotlight: rgba(0, 0, 0, 0.045);
-  --card: #ffffff;
-  --chip: #f2f2ef;
+  --line: rgba(17, 17, 19, 0.1);
+  --line-strong: rgba(17, 17, 19, 0.24);
+  --hatch: rgba(17, 17, 19, 0.032);
+  --hover: rgba(17, 17, 19, 0.04);
+  --spotlight: rgba(17, 17, 19, 0.045);
+  --card: #fbfaf7;
+  --chip: #ece9e1;
+  --shadow-card: 0 1px 2px rgba(17, 17, 19, 0.04),
+    0 16px 36px -26px rgba(17, 17, 19, 0.18);
 }
 
 * {
@@ -79,6 +84,17 @@ body {
 
 .text-balance {
   text-wrap: balance;
+}
+
+.surface-elevated {
+  box-shadow: var(--shadow-card);
+}
+
+/* Tactile Swiss print / film grain overlay (subtle 2.5% surface texture) */
+.editorial-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 180px 180px;
 }
 
 /* Subtle architectural dot matrix surface for graphic frames */

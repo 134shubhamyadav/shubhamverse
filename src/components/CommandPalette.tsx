@@ -12,19 +12,22 @@ import {
   GraduationCap,
   Mail,
   Moon,
+  Quote,
   Search,
-  SlidersHorizontal,
   Sun,
   User,
+  X,
 } from "lucide-react";
 import { ShubhLogoIcon } from "@/src/components/Icons";
 import { usePortfolio } from "@/src/context/PortfolioContext";
+import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
 
 interface PaletteItem {
   id: string;
   group: "Actions" | "Navigation" | "Projects";
   title: string;
   subtitle: string;
+  keywords?: string;
   icon: React.ReactNode;
   action: () => void;
 }
@@ -32,13 +35,11 @@ interface PaletteItem {
 export function CommandPalette({
   open,
   onClose,
-  onOpenCustomizer,
   onOpenResume,
   onOpenChat,
 }: {
   open: boolean;
   onClose: () => void;
-  onOpenCustomizer: () => void;
   onOpenResume: () => void;
   onOpenChat: () => void;
 }) {
@@ -48,6 +49,8 @@ export function CommandPalette({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [copied, setCopied] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (open) {
@@ -107,17 +110,6 @@ export function CommandPalette({
         action: () => {
           toggleTheme();
           onClose();
-        },
-      },
-      {
-        id: "action-customize",
-        group: "Actions",
-        title: "Edit Portfolio",
-        subtitle: "Update profile, projects, and links",
-        icon: <SlidersHorizontal className="size-4" />,
-        action: () => {
-          onClose();
-          onOpenCustomizer();
         },
       },
       {
@@ -201,10 +193,23 @@ export function CommandPalette({
         },
       },
       {
+        id: "nav-quotes",
+        group: "Navigation",
+        title: "Quotes & Philosophy",
+        subtitle: "Shubham's note & curated engineering perspectives",
+        keywords: "quotes philosophy inspiration kalam feynman jobs dijkstra",
+        icon: <Quote className="size-4" />,
+        action: () => {
+          navigate("home", "quotes");
+          onClose();
+        },
+      },
+      {
         id: "nav-contact",
         group: "Navigation",
         title: "Contact",
         subtitle: "Email, phone, socials, and inquiry form",
+        keywords: "hire collaborate email linkedin github",
         icon: <Mail className="size-4" />,
         action: () => {
           navigate("contact");
@@ -218,6 +223,7 @@ export function CommandPalette({
       group: "Projects",
       title: p.title,
       subtitle: p.stack.join(" · "),
+      keywords: `${p.subtitle} ${p.domain} ${p.status} ${p.blurb}`,
       icon: <FolderGit2 className="size-4" />,
       action: () => {
         navigate("projects");
@@ -232,7 +238,6 @@ export function CommandPalette({
     copied,
     navigate,
     onClose,
-    onOpenCustomizer,
     onOpenResume,
     onOpenChat,
     toggleTheme,
@@ -247,7 +252,8 @@ export function CommandPalette({
       (item) =>
         item.title.toLowerCase().includes(q) ||
         item.subtitle.toLowerCase().includes(q) ||
-        item.group.toLowerCase().includes(q)
+        item.group.toLowerCase().includes(q) ||
+        (item.keywords && item.keywords.toLowerCase().includes(q))
     );
   }, [items, query]);
 
@@ -297,7 +303,8 @@ export function CommandPalette({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 px-4 pt-[12vh] backdrop-blur-sm"
+          data-lenis-prevent
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 px-4 pt-[12vh] backdrop-blur-sm overscroll-none"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.98, y: -6 }}
@@ -305,27 +312,45 @@ export function CommandPalette({
             exit={{ opacity: 0, scale: 0.98, y: -6 }}
             transition={{ duration: 0.15 }}
             onClick={(e) => e.stopPropagation()}
+            onWheel={(e) => e.stopPropagation()}
+            data-lenis-prevent
             role="dialog"
             aria-modal="true"
             aria-label="Command palette"
-            className="w-full max-w-lg overflow-hidden rounded-xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl"
+            className="flex max-h-[76vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl"
           >
-            <div className="flex items-center gap-3 border-b border-[var(--line)] px-4 py-3.5">
+            <div className="flex shrink-0 items-center gap-3 border-b border-[var(--line)] px-4 py-3.5">
               <Search className="size-4 text-[var(--soft)] shrink-0" />
               <input
                 ref={inputRef}
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Type a command, section, or project..."
+                placeholder="Search projects, sections, or commands..."
                 className="w-full bg-transparent text-[13.5px] text-[var(--fg)] placeholder:text-[var(--soft)] focus:outline-none"
               />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    inputRef.current?.focus();
+                  }}
+                  aria-label="Clear search"
+                  className="inline-flex size-6 shrink-0 items-center justify-center rounded text-[var(--soft)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
               <kbd className="rounded border border-[var(--line)] bg-[var(--chip)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--soft)]">
                 ESC
               </kbd>
             </div>
 
-            <div className="max-h-[55vh] overflow-y-auto p-2">
+            <div
+              data-lenis-prevent
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
+            >
               {filtered.length === 0 ? (
                 <p className="py-10 text-center font-mono text-[12px] text-[var(--soft)]">
                   No matching commands.

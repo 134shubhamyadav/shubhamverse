@@ -13,6 +13,7 @@ import {
   TiltPreview,
 } from "@/src/components/MotionPrimitives";
 import { usePortfolio } from "@/src/context/PortfolioContext";
+import { formatOrdinal, usePortalViews } from "@/src/hooks/usePortalViews";
 
 const MARQUEE_ITEMS = [
   "RailGrid India",
@@ -43,6 +44,8 @@ export function Hero({
   const [headlineIndex, setHeadlineIndex] = useState(0);
   const [imgIndex, setImgIndex] = useState(0);
   const [avatarError, setAvatarError] = useState(false);
+  const [mumbaiTime, setMumbaiTime] = useState("");
+  const { visitorNumber, totalViews, note } = usePortalViews();
   const sectionRef = useRef<HTMLElement>(null);
 
   const { scrollYProgress } = useScroll({
@@ -61,6 +64,28 @@ export function Hero({
     }, 3600);
     return () => window.clearInterval(timer);
   }, [titles.length]);
+
+  useEffect(() => {
+    const tick = () => {
+      try {
+        setMumbaiTime(
+          new Intl.DateTimeFormat("en-IN", {
+            timeZone: site.timezone || "Asia/Kolkata",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+          })
+            .format(new Date())
+            .toUpperCase()
+        );
+      } catch {
+        setMumbaiTime("");
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 30000);
+    return () => window.clearInterval(timer);
+  }, [site.timezone]);
 
   const handleCycleAvatar = () => {
     if (site.profileImages.length <= 1) return;
@@ -89,7 +114,43 @@ export function Hero({
       aria-label="Introduction"
       className="relative overflow-hidden"
     >
-      <Container className="pt-12 pb-16 sm:pt-16 sm:pb-20 lg:pt-20 lg:pb-24">
+      <Container className="pt-6 pb-16 sm:pt-8 sm:pb-20 lg:pt-9 lg:pb-24">
+        {/* Centered Glassmorphism Oval Visitor Greeting right below Navbar */}
+        <div className="mb-8 flex min-h-[36px] justify-center sm:mb-10">
+          {visitorNumber !== null && (
+            <motion.div
+              initial={{ opacity: 0, y: -6, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+              className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-[var(--line-strong)]/80 bg-[var(--card)]/65 px-4 py-1.5 text-[12.5px] text-[var(--muted)] shadow-[0_8px_28px_rgba(0,0,0,0.12)] ring-1 ring-inset ring-white/10 backdrop-blur-xl"
+            >
+              <span>
+                Hey, you&apos;re the{" "}
+                <span className="font-mono font-medium text-[var(--fg)] tabular-nums">
+                  {formatOrdinal(visitorNumber)}
+                </span>{" "}
+                visitor
+              </span>
+              <span aria-hidden="true" className="text-[var(--soft)]">
+                ·
+              </span>
+              <span className="font-serif italic text-[14px] text-[var(--fg)]">
+                {note}
+              </span>
+              {totalViews !== null && totalViews > visitorNumber && (
+                <>
+                  <span aria-hidden="true" className="text-[var(--soft)]">
+                    ·
+                  </span>
+                  <span className="font-mono text-[11px] text-[var(--soft)] tabular-nums">
+                    {totalViews.toLocaleString("en-US")} visits
+                  </span>
+                </>
+              )}
+            </motion.div>
+          )}
+        </div>
+
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10">
           {/* Left Column: Swiss Editorial Typography & Actions */}
           <motion.div
@@ -98,11 +159,17 @@ export function Hero({
             transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
             className="lg:col-span-7"
           >
-            {/* Coordinate & availability metadata line */}
+            {/* Coordinate, live Mumbai time & availability metadata line */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] tracking-[0.06em] text-[var(--soft)]">
               <span>{site.location}</span>
               <span aria-hidden="true">/</span>
               <span>19.0760° N · 72.8777° E</span>
+              {mumbaiTime && (
+                <>
+                  <span aria-hidden="true">/</span>
+                  <span className="tabular-nums">{mumbaiTime} IST</span>
+                </>
+              )}
               <span aria-hidden="true">/</span>
               <span className="text-[var(--muted)]">{site.availabilityText}</span>
             </div>
@@ -190,7 +257,7 @@ export function Hero({
             transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
             className="lg:col-span-5"
           >
-            <div className="relative flex min-h-[380px] sm:min-h-[430px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-8">
+            <div className="surface-elevated relative flex min-h-[380px] sm:min-h-[430px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-8">
               <CornerMarks />
 
               {/* Pointer-reactive monochrome magnetic vector field + harmonic ribbons */}

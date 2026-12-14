@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { motion } from "motion/react";
 import {
   ArrowUpRight,
   Check,
@@ -203,7 +204,7 @@ export function Contact({
               {socialCards.map((item) => (
                 <SpotlightCard
                   key={item.label}
-                  className="rounded-xl border border-[var(--line)] bg-[var(--card)] transition-colors hover:border-[var(--line-strong)]"
+                  className="surface-elevated rounded-xl border border-[var(--line)] bg-[var(--card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--line-strong)]"
                 >
                   <a
                     href={item.href}
@@ -227,9 +228,9 @@ export function Contact({
             </div>
           </BlurReveal>
 
-          {/* Right: Direct Inquiry Composer with Scope Selector */}
+          {/* Right: Direct Inquiry Composer with Spring Scope Selector */}
           <BlurReveal delay={0.06} className="lg:col-span-6">
-            <SpotlightCard className="relative rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-7">
+            <SpotlightCard className="surface-elevated relative rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-7">
               <CornerMarks />
               <h3 className="font-serif text-[21px] text-[var(--fg)]">
                 Send a Quick Note
@@ -247,13 +248,20 @@ export function Contact({
                       key={item.id}
                       type="button"
                       onClick={() => setScope(item.id)}
-                      className={`rounded-md border px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                      className={`relative rounded-md border px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
                         active
-                          ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--bg)] font-medium"
+                          ? "border-transparent text-[var(--bg)] font-medium"
                           : "border-[var(--line)] bg-[var(--bg)] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--fg)]"
                       }`}
                     >
-                      {item.id}
+                      {active && (
+                        <motion.span
+                          layoutId="contact-scope-pill"
+                          transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                          className="absolute inset-0 rounded-md bg-[var(--fg)]"
+                        />
+                      )}
+                      <span className="relative z-10">{item.id}</span>
                     </button>
                   );
                 })}
