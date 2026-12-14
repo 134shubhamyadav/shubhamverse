@@ -60,12 +60,12 @@ export function GithubActivity() {
   }, [cells]);
 
   const cadenceOption = useMemo<EChartsCoreOption>(() => {
-    const fg = isDark ? "#f4f4f2" : "#121214";
-    const muted = isDark ? "#a1a1aa" : "#52525b";
-    const line = isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)";
-    const areaTop = isDark ? "rgba(244,244,242,0.2)" : "rgba(18,18,20,0.14)";
-    const areaBottom = isDark ? "rgba(244,244,242,0.01)" : "rgba(18,18,20,0.01)";
-    const tooltipBg = isDark ? "#0f0f12" : "#ffffff";
+    const fg = isDark ? "#f4f4f0" : "#111113";
+    const muted = isDark ? "#a1a1aa" : "#4b4b53";
+    const line = isDark ? "rgba(255,255,255,0.1)" : "rgba(17,17,19,0.1)";
+    const areaTop = isDark ? "rgba(244,244,240,0.2)" : "rgba(17,17,19,0.14)";
+    const areaBottom = isDark ? "rgba(244,244,240,0.01)" : "rgba(17,17,19,0.01)";
+    const tooltipBg = isDark ? "#0e0e11" : "#fbfaf7";
 
     return {
       animationDuration: 480,
@@ -144,7 +144,7 @@ export function GithubActivity() {
     >
       <Container>
         <BlurReveal>
-          <SpotlightCard className="relative overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-8">
+          <SpotlightCard className="surface-elevated relative overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-8">
             <CornerMarks />
 
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

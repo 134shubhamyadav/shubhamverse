@@ -51,22 +51,52 @@ export function Background() {
               Mumbai with hands-on Android &amp; web internship delivery and verified
               AWS &amp; internship credentials.
             </p>
-            <div className="flex flex-col gap-2 border-t border-[var(--line)] pt-4 font-mono text-[11.5px] text-[var(--soft)]">
-              <span>01 — Internships (Bright Hub · InAmigos)</span>
-              <span>02 — Education (B.E. · HSC · SSC)</span>
-              <span>03 — Certificates (Bright Hub · InAmigos · AWS)</span>
+            <div className="flex flex-col gap-1.5 border-t border-[var(--line)] pt-4 font-mono text-[11.5px] text-[var(--soft)]">
+              <button
+                type="button"
+                onClick={() =>
+                  document
+                    .getElementById("experience-list")
+                    ?.scrollIntoView({ behavior: "smooth" })
+                }
+                className="w-fit text-left transition-colors hover:text-[var(--fg)] cursor-pointer"
+              >
+                01 — Internships (Bright Hub · InAmigos)
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  document
+                    .getElementById("education")
+                    ?.scrollIntoView({ behavior: "smooth" })
+                }
+                className="w-fit text-left transition-colors hover:text-[var(--fg)] cursor-pointer"
+              >
+                02 — Education (B.E. · HSC · SSC)
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  document
+                    .getElementById("certificates")
+                    ?.scrollIntoView({ behavior: "smooth" })
+                }
+                className="w-fit text-left transition-colors hover:text-[var(--fg)] cursor-pointer"
+              >
+                03 — Certificates (Bright Hub · InAmigos · AWS)
+              </button>
             </div>
           </div>
 
           {/* Right Vertical Architectural Timeline */}
-          <div className="lg:col-span-8 space-y-6">
+          <div id="experience-list" className="lg:col-span-8 space-y-6 scroll-mt-24">
             {/* Experience */}
             {site.experience.map((exp, idx) => (
               <BlurReveal
                 key={`${exp.company}-${exp.period}`}
                 delay={idx * 0.04}
               >
-                <SpotlightCard className="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-7 transition-colors hover:border-[var(--line-strong)]">
+                <SpotlightCard className="surface-elevated rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-7 transition-colors hover:border-[var(--line-strong)]">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--soft)]">
                       Internship
@@ -147,7 +177,7 @@ export function Background() {
             {/* Education: B.E. + Junior College + Schooling */}
             <BlurReveal delay={0.05}>
               <div id="education" className="scroll-mt-24">
-                <SpotlightCard className="rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-7 transition-colors hover:border-[var(--line-strong)]">
+                <SpotlightCard className="surface-elevated rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-7 transition-colors hover:border-[var(--line-strong)]">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--soft)]">
                       Education
@@ -222,7 +252,7 @@ export function Background() {
                     delay={0.06 + Math.min(i * 0.04, 0.2)}
                     className={isLeadFeature ? "sm:col-span-2" : ""}
                   >
-                    <SpotlightCard className="flex h-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 sm:p-6 transition-colors hover:border-[var(--line-strong)]">
+                    <SpotlightCard className="surface-elevated flex h-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 sm:p-6 transition-colors hover:border-[var(--line-strong)]">
                       {isLeadFeature ? (
                         <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12">
                           <div className="md:col-span-7">
@@ -277,7 +307,7 @@ export function Background() {
                                   src={cert.image}
                                   alt={`${cert.title} — ${cert.issuer}`}
                                   loading="lazy"
-                                  className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                                  className="aspect-[4/3] w-full bg-[var(--bg)]/40 object-contain transition-transform duration-300 group-hover:scale-[1.02]"
                                 />
                                 <span className="absolute right-2.5 bottom-2.5 rounded border border-[var(--line-strong)] bg-[var(--bg)]/90 px-2.5 py-1 font-mono text-[10px] text-[var(--fg)] backdrop-blur-sm">
                                   Inspect
@@ -308,7 +338,7 @@ export function Background() {
                                   src={cert.image}
                                   alt={`${cert.title} — ${cert.issuer}`}
                                   loading="lazy"
-                                  className="aspect-[16/11] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                                  className="aspect-[16/11] w-full bg-[var(--bg)]/40 object-contain transition-transform duration-300 group-hover:scale-[1.02]"
                                 />
                                 <span className="absolute right-2 bottom-2 rounded border border-[var(--line-strong)] bg-[var(--bg)]/90 px-2 py-0.5 font-mono text-[9.5px] text-[var(--fg)] backdrop-blur-sm">
                                   Inspect

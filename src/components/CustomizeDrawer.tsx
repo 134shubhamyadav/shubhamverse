@@ -24,7 +24,7 @@ export function CustomizeDrawer({
   const [newSubtitle, setNewSubtitle] = useState("");
   const [newBlurb, setNewBlurb] = useState("");
   const [newStack, setNewStack] = useState("React, Node.js, MongoDB");
-  const [newCategory, setNewCategory] = useState<ProjectCategory>("Fullstack");
+  const [newCategory, setNewCategory] = useState<ProjectCategory>("Full Stack");
   const [newStatus, setNewStatus] = useState<Project["status"]>("In Development");
   const [newLiveUrl, setNewLiveUrl] = useState("");
   const [newSourceUrl, setNewSourceUrl] = useState("");
@@ -282,10 +282,10 @@ export function CustomizeDrawer({
                         }
                         className="w-full rounded-md border border-[var(--line)] bg-[var(--chip)] px-3 py-2 text-[12px] text-[var(--fg)] focus:outline-none"
                       >
-                        <option value="Fullstack">Fullstack</option>
-                        <option value="AI & Agents">AI &amp; Agents</option>
-                        <option value="Data & Civic">Data &amp; Civic</option>
+                        <option value="Full Stack">Full Stack</option>
                         <option value="Mobile">Mobile</option>
+                        <option value="AI/ML">AI/ML</option>
+                        <option value="Data & Civic">Data &amp; Civic</option>
                         <option value="Frontend">Frontend</option>
                       </select>
                       <select

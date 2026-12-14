@@ -16,6 +16,7 @@ import {
   ArrowUp,
   ArrowUpDown,
   ArrowUpRight,
+  BarChart3,
   ChevronDown,
   LayoutGrid,
   Network,
@@ -34,6 +35,7 @@ import {
   VoiceKhataGraphic,
 } from "@/src/components/EditorialGraphics";
 import { ArchitectureFlowModal } from "@/src/components/ArchitectureFlowModal";
+import { ProjectAnalyticsModal } from "@/src/components/ProjectAnalyticsModal";
 import { ProjectCaseStudySheet } from "@/src/components/ProjectCaseStudySheet";
 import {
   BlurReveal,
@@ -42,15 +44,20 @@ import {
 } from "@/src/components/MotionPrimitives";
 import { usePortfolio } from "@/src/context/PortfolioContext";
 import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
-import type { Project, ProjectCategory } from "@/src/config/site";
+import type { Project } from "@/src/config/site";
 
-const CATEGORIES: Array<"All" | ProjectCategory> = [
-  "All",
-  "Fullstack",
-  "AI & Agents",
-  "Data & Civic",
-  "Frontend",
-];
+type FilterTab = "All" | "Full Stack" | "Mobile" | "AI/ML";
+
+const FILTER_TABS: FilterTab[] = ["All", "Full Stack", "Mobile", "AI/ML"];
+
+function matchesFilterTab(project: Project, tab: FilterTab): boolean {
+  if (tab === "All") return true;
+  if (project.categories.includes(tab)) return true;
+  const legacy = project.categories as string[];
+  if (tab === "Full Stack" && legacy.includes("Fullstack")) return true;
+  if (tab === "AI/ML" && legacy.includes("AI & Agents")) return true;
+  return false;
+}
 
 function ProjectArchitectureDiagram({ projectId }: { projectId: string }) {
   if (projectId === "railgrid-india") return <RailGridGraphic />;
@@ -77,10 +84,12 @@ const columnHelper = createColumnHelper<typeof projectTableFeatures, Project>();
 function ProjectsIndexTable({
   data,
   onInspectFlow,
+  onInspectAnalytics,
   onOpenCaseStudy,
 }: {
   data: Project[];
   onInspectFlow: (project: Project) => void;
+  onInspectAnalytics: (project: Project) => void;
   onOpenCaseStudy: (project: Project) => void;
 }) {
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -173,6 +182,14 @@ function ProjectsIndexTable({
               <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                 <button
                   type="button"
+                  onClick={() => onInspectAnalytics(p)}
+                  className="inline-flex items-center gap-1 rounded border border-[var(--line)] bg-[var(--bg)] px-2 py-1 font-mono text-[10.5px] text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--fg)] cursor-pointer"
+                >
+                  <BarChart3 className="size-3" />
+                  <span>Stats</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => onInspectFlow(p)}
                   className="inline-flex items-center gap-1 rounded border border-[var(--line-strong)] bg-[var(--chip)] px-2 py-1 font-mono text-[10.5px] text-[var(--fg)] transition-colors hover:bg-[var(--fg)] hover:text-[var(--bg)] cursor-pointer"
                 >
@@ -206,7 +223,7 @@ function ProjectsIndexTable({
           },
         }),
       ]),
-    [onInspectFlow, onOpenCaseStudy]
+    [onInspectFlow, onInspectAnalytics, onOpenCaseStudy]
   );
 
   const table = useTable({
@@ -310,24 +327,38 @@ export function Projects({
   onCollaborate?: (project: Project) => void;
 }) {
   const { site, navigate } = usePortfolio();
-  const [selectedCategory, setSelectedCategory] = useState<
-    "All" | ProjectCategory
-  >("All");
+  const [selectedCategory, setSelectedCategory] = useState<FilterTab>("All");
   const [viewMode, setViewMode] = useState<"showcase" | "table">("showcase");
   const [query, setQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [lightboxProject, setLightboxProject] = useState<Project | null>(null);
   const [flowProject, setFlowProject] = useState<Project | null>(null);
+  const [analyticsModal, setAnalyticsModal] = useState<{
+    open: boolean;
+    projectId: string | null;
+  }>({ open: false, projectId: null });
   const [caseStudyProject, setCaseStudyProject] = useState<Project | null>(null);
 
   useBodyScrollLock(Boolean(lightboxProject));
 
+  const tabCounts = useMemo(() => {
+    const counts: Record<FilterTab, number> = {
+      All: site.projects.length,
+      "Full Stack": 0,
+      Mobile: 0,
+      "AI/ML": 0,
+    };
+    for (const project of site.projects) {
+      if (matchesFilterTab(project, "Full Stack")) counts["Full Stack"] += 1;
+      if (matchesFilterTab(project, "Mobile")) counts.Mobile += 1;
+      if (matchesFilterTab(project, "AI/ML")) counts["AI/ML"] += 1;
+    }
+    return counts;
+  }, [site.projects]);
+
   const filtered = useMemo(() => {
     return site.projects.filter((project) => {
-      const matchCategory =
-        selectedCategory === "All" ||
-        project.categories.includes(selectedCategory);
-      if (!matchCategory) return false;
+      if (!matchesFilterTab(project, selectedCategory)) return false;
       const q = query.trim().toLowerCase();
       if (!q) return true;
       return (
@@ -349,11 +380,19 @@ export function Projects({
           subtitle="GitHub & Production Systems"
           title="Shipped Projects"
           aside={
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setAnalyticsModal({ open: true, projectId: null })}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--line-strong)] bg-[var(--card)] px-2.5 py-1 font-mono text-[11px] text-[var(--fg)] transition-colors hover:bg-[var(--hover)] whitespace-nowrap cursor-pointer"
+              >
+                <BarChart3 className="size-3.5 text-[var(--muted)]" />
+                <span>Repo Analytics</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setFlowProject(filtered[0] ?? site.projects[0] ?? null)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--line-strong)] bg-[var(--card)] px-2.5 py-1 font-mono text-[11px] text-[var(--fg)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--line-strong)] bg-[var(--card)] px-2.5 py-1 font-mono text-[11px] text-[var(--fg)] transition-colors hover:bg-[var(--hover)] whitespace-nowrap cursor-pointer"
               >
                 <Network className="size-3.5 text-[var(--muted)]" />
                 <span>Architecture Explorer</span>
@@ -376,19 +415,25 @@ export function Projects({
           }
         />
 
-        {/* Spring-animated category filter + Showcase / TanStack Table toggle + Search */}
+        {/* Interactive Category Filter Tabs (All, Full Stack, Mobile, AI/ML) + View Toggle */}
         <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {CATEGORIES.map((category) => {
+          <div
+            role="tablist"
+            aria-label="Filter repositories by category"
+            className="inline-flex flex-wrap items-center gap-1 self-start rounded-lg border border-[var(--line)] bg-[var(--card)] p-1"
+          >
+            {FILTER_TABS.map((category) => {
               const active = selectedCategory === category;
               return (
                 <button
                   key={category}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   onClick={() => setSelectedCategory(category)}
-                  className={`relative rounded-md px-3 py-1.5 font-mono text-[11.5px] transition-colors cursor-pointer ${
+                  className={`relative inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-mono text-[11.5px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
-                      ? "text-[var(--bg)]"
+                      ? "text-[var(--bg)] font-medium"
                       : "text-[var(--muted)] hover:text-[var(--fg)]"
                   }`}
                 >
@@ -400,6 +445,13 @@ export function Projects({
                     />
                   )}
                   <span className="relative z-10">{category}</span>
+                  <span
+                    className={`relative z-10 text-[10px] tabular-nums ${
+                      active ? "text-[var(--bg)]/75" : "text-[var(--soft)]"
+                    }`}
+                  >
+                    {tabCounts[category]}
+                  </span>
                 </button>
               );
             })}
@@ -419,31 +471,45 @@ export function Projects({
               </div>
             )}
 
-            {/* Showcase vs TanStack Table Toggle */}
+            {/* Showcase vs TanStack Table Spring Toggle */}
             <div className="inline-flex items-center rounded-md border border-[var(--line)] bg-[var(--card)] p-0.5">
               <button
                 type="button"
                 onClick={() => setViewMode("showcase")}
-                className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                className={`relative inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
                   viewMode === "showcase"
-                    ? "bg-[var(--fg)] text-[var(--bg)] font-medium"
+                    ? "text-[var(--bg)] font-medium"
                     : "text-[var(--muted)] hover:text-[var(--fg)]"
                 }`}
               >
-                <LayoutGrid className="size-3" />
-                <span>Showcase</span>
+                {viewMode === "showcase" && (
+                  <motion.span
+                    layoutId="projects-view-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded bg-[var(--fg)]"
+                  />
+                )}
+                <LayoutGrid className="relative z-10 size-3" />
+                <span className="relative z-10">Showcase</span>
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode("table")}
-                className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                className={`relative inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
                   viewMode === "table"
-                    ? "bg-[var(--fg)] text-[var(--bg)] font-medium"
+                    ? "text-[var(--bg)] font-medium"
                     : "text-[var(--muted)] hover:text-[var(--fg)]"
                 }`}
               >
-                <Table2 className="size-3" />
-                <span>Index Table</span>
+                {viewMode === "table" && (
+                  <motion.span
+                    layoutId="projects-view-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded bg-[var(--fg)]"
+                  />
+                )}
+                <Table2 className="relative z-10 size-3" />
+                <span className="relative z-10">Index Table</span>
               </button>
             </div>
           </div>
@@ -454,6 +520,9 @@ export function Projects({
           <ProjectsIndexTable
             data={filtered}
             onInspectFlow={(p) => setFlowProject(p)}
+            onInspectAnalytics={(p) =>
+              setAnalyticsModal({ open: true, projectId: p.id })
+            }
             onOpenCaseStudy={(p) => setCaseStudyProject(p)}
           />
         ) : filtered.length === 0 ? (
@@ -463,7 +532,10 @@ export function Projects({
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {filtered.map((project, idx) => {
-              const isFlagship = idx === 0 && filtered.length > 1;
+              const isFlagship =
+                filtered.length > 1 &&
+                (idx === 0 || (idx === 1 && project.status === "Live"));
+              const isReversedSpread = isFlagship && idx === 1;
               const isExpanded = expandedId === project.id;
               const hasDiagram = Boolean(
                 [
@@ -482,7 +554,7 @@ export function Projects({
                   delay={Math.min(idx * 0.05, 0.25)}
                   className={isFlagship ? "lg:col-span-2" : ""}
                 >
-                  <SpotlightCard className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] transition-colors duration-200 hover:border-[var(--line-strong)]">
+                  <SpotlightCard className="surface-elevated group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] transition-colors duration-200 hover:border-[var(--line-strong)]">
                     <CornerMarks />
 
                     <div
@@ -496,7 +568,9 @@ export function Projects({
                       <div
                         className={`relative overflow-hidden border-b border-[var(--line)] bg-[var(--chip)] p-4 sm:p-5 ${
                           isFlagship
-                            ? "lg:col-span-6 lg:border-r lg:border-b-0 flex flex-col justify-between gap-4"
+                            ? isReversedSpread
+                              ? "lg:col-span-6 lg:order-2 lg:border-l lg:border-b-0 flex flex-col justify-between gap-4"
+                              : "lg:col-span-6 lg:order-1 lg:border-r lg:border-b-0 flex flex-col justify-between gap-4"
                             : ""
                         }`}
                       >
@@ -506,14 +580,17 @@ export function Projects({
                               type="button"
                               onClick={() => setLightboxProject(project)}
                               aria-label={`Inspect ${project.title} preview`}
-                              className="relative block aspect-[16/10] w-full overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--bg)] cursor-zoom-in"
+                              className="group/img relative block aspect-[16/10] w-full overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--bg)] cursor-zoom-in"
                             >
                               <img
                                 src={project.image}
                                 alt={`${project.title} monochrome editorial preview`}
                                 loading="lazy"
-                                className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                                className="h-full w-full object-cover grayscale-[38%] contrast-[1.03] transition-all duration-500 ease-out group-hover:grayscale-0 group-hover:scale-[1.03]"
                               />
+                              <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded border border-[var(--line-strong)] bg-[var(--bg)]/88 px-2 py-0.5 font-mono text-[10px] text-[var(--fg)] opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover/img:opacity-100">
+                                Inspect
+                              </span>
                             </button>
                           </TiltPreview>
                         )}
@@ -529,7 +606,11 @@ export function Projects({
                       {/* Editorial Spec & Story Column */}
                       <div
                         className={`flex flex-col justify-between p-6 sm:p-7 ${
-                          isFlagship ? "lg:col-span-6" : ""
+                          isFlagship
+                            ? isReversedSpread
+                              ? "lg:col-span-6 lg:order-1"
+                              : "lg:col-span-6 lg:order-2"
+                            : ""
                         }`}
                       >
                         <div>
@@ -646,8 +727,19 @@ export function Projects({
 
                             <button
                               type="button"
+                              onClick={() =>
+                                setAnalyticsModal({ open: true, projectId: project.id })
+                              }
+                              className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:text-[var(--fg)] whitespace-nowrap cursor-pointer"
+                            >
+                              <BarChart3 className="size-3.5" />
+                              <span>Analytics</span>
+                            </button>
+
+                            <button
+                              type="button"
                               onClick={() => setFlowProject(project)}
-                              className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:text-[var(--fg)] cursor-pointer"
+                              className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:text-[var(--fg)] whitespace-nowrap cursor-pointer"
                             >
                               <Network className="size-3.5" />
                               <span>System Flow</span>
@@ -702,6 +794,22 @@ export function Projects({
             })}
           </div>
         )}
+
+        {selectedCategory === "Mobile" && (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4 font-mono text-[11.5px] text-[var(--muted)]">
+            <span>
+              Also delivered 4 native Android apps (Java, XML, Firebase, Room DB) during the Bright Hub internship.
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate("home", "background")}
+              className="inline-flex items-center gap-1 text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 whitespace-nowrap cursor-pointer"
+            >
+              <span>View Android Internship</span>
+              <ArrowUpRight className="size-3.5" />
+            </button>
+          </div>
+        )}
       </Container>
 
       {/* Interactive React Flow Architecture Explorer Modal */}
@@ -710,6 +818,14 @@ export function Projects({
         projects={site.projects}
         onSelectProject={(next) => setFlowProject(next)}
         onClose={() => setFlowProject(null)}
+      />
+
+      {/* Interactive Recharts Repository & Commit Frequency Analytics Modal */}
+      <ProjectAnalyticsModal
+        open={analyticsModal.open}
+        initialProjectId={analyticsModal.projectId}
+        projects={site.projects}
+        onClose={() => setAnalyticsModal({ open: false, projectId: null })}
       />
 
       {/* Swiss Editorial Deep-Dive Case Study Sheet */}

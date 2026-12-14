@@ -62,7 +62,7 @@ export function Quotes() {
           {/* Featured Personal Statement — Shubham Yadav */}
           {personalQuote && (
             <BlurReveal className="lg:col-span-7">
-              <SpotlightCard className="relative flex h-full flex-col justify-between rounded-2xl border border-[var(--line-strong)] bg-[var(--card)] p-7 sm:p-9">
+              <SpotlightCard className="surface-elevated relative flex h-full flex-col justify-between rounded-2xl border border-[var(--line-strong)] bg-[var(--card)] p-7 sm:p-9">
                 <CornerMarks />
                 <div>
                   <div className="flex items-center justify-between gap-3">
@@ -103,7 +103,7 @@ export function Quotes() {
               <div
                 onMouseEnter={() => setPaused(true)}
                 onMouseLeave={() => setPaused(false)}
-                className="flex h-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--card)]/75 p-6 sm:p-7"
+                className="surface-elevated flex h-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--card)]/85 p-6 sm:p-7"
               >
                 <div>
                   <div className="flex items-center justify-between gap-3">
@@ -175,13 +175,22 @@ export function Quotes() {
                           type="button"
                           onClick={() => setActiveIndex(idx)}
                           aria-pressed={active}
-                          className={`rounded-md border px-2 py-1 font-mono text-[10.5px] transition-colors cursor-pointer ${
+                          className={`relative rounded-md border px-2 py-1 font-mono text-[10.5px] transition-colors cursor-pointer ${
                             active
-                              ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--bg)] font-medium"
+                              ? "border-transparent text-[var(--bg)] font-medium"
                               : "border-[var(--line)] bg-[var(--bg)] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--fg)]"
                           }`}
                         >
-                          {item.author.split(" ").slice(-1)[0]}
+                          {active && (
+                            <motion.span
+                              layoutId="quote-author-pill"
+                              transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                              className="absolute inset-0 rounded-md bg-[var(--fg)]"
+                            />
+                          )}
+                          <span className="relative z-10">
+                            {item.author.split(" ").slice(-1)[0]}
+                          </span>
                         </button>
                       );
                     })}

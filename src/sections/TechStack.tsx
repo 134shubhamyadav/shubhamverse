@@ -50,21 +50,25 @@ export function TechStack() {
 
   // Real counts computed directly from verified repositories & stack groups
   const chartOption = useMemo<EChartsCoreOption>(() => {
-    const fg = isDark ? "#f4f4f2" : "#121214";
-    const muted = isDark ? "#a1a1aa" : "#52525b";
-    const line = isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.12)";
-    const fill = isDark ? "rgba(244,244,242,0.16)" : "rgba(18,18,20,0.12)";
-    const tooltipBg = isDark ? "#0f0f12" : "#ffffff";
+    const fg = isDark ? "#f4f4f0" : "#111113";
+    const muted = isDark ? "#a1a1aa" : "#4b4b53";
+    const line = isDark ? "rgba(255,255,255,0.12)" : "rgba(17,17,19,0.12)";
+    const fill = isDark ? "rgba(244,244,240,0.16)" : "rgba(17,17,19,0.11)";
+    const tooltipBg = isDark ? "#0e0e11" : "#fbfaf7";
 
     if (chartMode === "radar") {
       const domainCounts = [
         {
-          name: "Fullstack",
-          count: site.projects.filter((p) => p.categories.includes("Fullstack")).length,
+          name: "Full Stack",
+          count: site.projects.filter((p) => p.categories.includes("Full Stack")).length,
         },
         {
-          name: "AI & Agents",
-          count: site.projects.filter((p) => p.categories.includes("AI & Agents")).length,
+          name: "AI/ML",
+          count: site.projects.filter((p) => p.categories.includes("AI/ML")).length,
+        },
+        {
+          name: "Mobile",
+          count: site.projects.filter((p) => p.categories.includes("Mobile")).length,
         },
         {
           name: "Data & Civic",
@@ -232,7 +236,7 @@ export function TechStack() {
 
         {/* Apache ECharts Monochrome Engineering Footprint + Interactive Tech Cross-Reference */}
         <BlurReveal className="mb-8">
-          <SpotlightCard className="relative rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 sm:p-6">
+          <SpotlightCard className="surface-elevated relative rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 sm:p-6">
             <CornerMarks />
             <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
               <div className="lg:col-span-5 flex flex-col justify-between gap-4">
@@ -254,24 +258,38 @@ export function TechStack() {
                   <button
                     type="button"
                     onClick={() => setChartMode("radar")}
-                    className={`rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                    className={`relative rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
                       chartMode === "radar"
-                        ? "bg-[var(--fg)] text-[var(--bg)] font-medium"
+                        ? "text-[var(--bg)] font-medium"
                         : "text-[var(--muted)] hover:text-[var(--fg)]"
                     }`}
                   >
-                    Domain Radar
+                    {chartMode === "radar" && (
+                      <motion.span
+                        layoutId="stack-chart-pill"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded bg-[var(--fg)]"
+                      />
+                    )}
+                    <span className="relative z-10">Domain Radar</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setChartMode("bars")}
-                    className={`rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                    className={`relative rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
                       chartMode === "bars"
-                        ? "bg-[var(--fg)] text-[var(--bg)] font-medium"
+                        ? "text-[var(--bg)] font-medium"
                         : "text-[var(--muted)] hover:text-[var(--fg)]"
                     }`}
                   >
-                    Layer Depth
+                    {chartMode === "bars" && (
+                      <motion.span
+                        layoutId="stack-chart-pill"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded bg-[var(--fg)]"
+                      />
+                    )}
+                    <span className="relative z-10">Layer Depth</span>
                   </button>
                 </div>
               </div>
@@ -363,7 +381,7 @@ export function TechStack() {
           >
             {visibleGroups.map((group, idx) => (
               <BlurReveal key={group.category} delay={idx * 0.03}>
-                <SpotlightCard className="h-full rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 sm:p-6 transition-colors hover:border-[var(--line-strong)]">
+                <SpotlightCard className="surface-elevated h-full rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 sm:p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--line-strong)]">
                   <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
                     <h3 className="font-serif text-[20px] text-[var(--fg)]">
                       {group.category}
