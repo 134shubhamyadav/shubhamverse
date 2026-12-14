@@ -772,7 +772,7 @@ export function PortfolioChatbot({
                         className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--card)] px-3.5 py-2.5 font-mono text-[11.5px] text-[var(--fg)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--hover)] cursor-pointer"
                       >
                         <FileText className="size-3.5 text-[var(--muted)]" />
-                        <span>View Resume</span>
+                        <span>Resume · Soon</span>
                       </button>
                     )}
                     <button
@@ -908,7 +908,7 @@ export function PortfolioChatbot({
                                   className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--hover)] cursor-pointer"
                                 >
                                   <FileText className="size-3 text-[var(--muted)]" />
-                                  <span>Open Resume</span>
+                                  <span>Resume · Soon</span>
                                 </button>
                               )}
                               {smartActions.showContact && (

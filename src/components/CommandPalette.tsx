@@ -76,8 +76,8 @@ export function CommandPalette({
       {
         id: "action-resume",
         group: "Actions",
-        title: "Preview Resume",
-        subtitle: "View and print formatted CV",
+        title: "Resume (Coming Soon)",
+        subtitle: "Updated PDF edition in progress",
         icon: <FileText className="size-4" />,
         action: () => {
           onClose();
