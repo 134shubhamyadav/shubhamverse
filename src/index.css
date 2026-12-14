@@ -82,6 +82,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.font-signature {
+  font-family: "Alex Brush", Georgia, cursive;
+}
+
 .text-balance {
   text-wrap: balance;
 }
