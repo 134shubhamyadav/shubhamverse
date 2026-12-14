@@ -72,7 +72,7 @@ export function SectionRail() {
   return (
     <nav
       aria-label="Page chapters"
-      className="no-print fixed top-1/2 right-5 z-30 hidden -translate-y-1/2 flex-col items-end gap-3 2xl:flex"
+      className="no-print fixed top-1/2 right-4 z-30 hidden -translate-y-1/2 flex-col items-end gap-3 min-[1540px]:flex"
     >
       {CHAPTERS.map((chapter) => {
         const isActive = activeId === chapter.id;

@@ -530,7 +530,7 @@ export function Projects({
             No projects match that filter.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:gap-7">
             {filtered.map((project, idx) => {
               const isFlagship =
                 filtered.length > 1 &&

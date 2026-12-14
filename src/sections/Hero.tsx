@@ -112,7 +112,7 @@ export function Hero({
       id="top"
       ref={sectionRef}
       aria-label="Introduction"
-      className="relative overflow-hidden"
+      className="relative overflow-x-clip"
     >
       <Container className="pt-6 pb-16 sm:pt-8 sm:pb-20 lg:pt-9 lg:pb-24">
         {/* Centered Glassmorphism Oval Visitor Greeting right below Navbar */}
@@ -193,7 +193,7 @@ export function Hero({
               </AnimatePresence>
             </div>
 
-            <p className="mt-5 max-w-xl text-[15px] sm:text-[16px] leading-[1.7] text-[var(--muted)]">
+            <p className="mt-5 max-w-2xl text-[15px] sm:text-[16px] leading-[1.7] text-[var(--muted)]">
               {site.tagline}
             </p>
 
@@ -257,7 +257,7 @@ export function Hero({
             transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
             className="lg:col-span-5"
           >
-            <div className="surface-elevated relative flex min-h-[380px] sm:min-h-[430px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-8">
+            <div className="surface-elevated relative flex min-h-[400px] sm:min-h-[450px] lg:min-h-[490px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-8">
               <CornerMarks />
 
               {/* Pointer-reactive monochrome magnetic vector field + harmonic ribbons */}
@@ -266,7 +266,7 @@ export function Hero({
               </div>
 
               {/* Centered Editorial Portrait Frame */}
-              <div className="relative z-10 w-full max-w-[248px]">
+              <div className="relative z-10 w-full max-w-[260px] xl:max-w-[288px]">
                 <TiltPreview>
                   <div className="overflow-hidden rounded-xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl">
                     <button

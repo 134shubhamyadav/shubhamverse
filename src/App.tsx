@@ -66,14 +66,14 @@ function PortfolioShell() {
   }, []);
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[var(--bg)] text-[var(--fg)]">
+    <div className="relative min-h-screen overflow-x-clip bg-[var(--bg)] text-[var(--fg)]">
       {/* Subtle architectural container rails & tactile paper grain */}
       <div
         aria-hidden="true"
         className="no-print pointer-events-none fixed inset-0 z-0 overflow-hidden"
       >
         <div className="editorial-grain absolute inset-0 opacity-[0.028] dark:opacity-[0.032]" />
-        <div className="mx-auto hidden h-full w-full max-w-[1120px] border-x border-[var(--line)]/55 xl:block" />
+        <div className="mx-auto hidden h-full w-full max-w-[1360px] border-x border-[var(--line)]/55 xl:block" />
       </div>
 
       <ScrollProgress />
