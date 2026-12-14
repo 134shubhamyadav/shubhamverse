@@ -193,7 +193,7 @@ export function Contact({
                     className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--muted)] underline decoration-[var(--line-strong)] underline-offset-4 hover:text-[var(--fg)] cursor-pointer"
                   >
                     <FileText className="size-3" />
-                    <span>View Resume</span>
+                    <span>Resume · Coming soon</span>
                   </button>
                 </div>
               </div>

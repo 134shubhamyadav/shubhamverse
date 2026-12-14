@@ -218,6 +218,9 @@ export function Hero({
                 >
                   <FileText className="size-3.5 text-[var(--muted)]" />
                   <span>Resume</span>
+                  <span className="font-mono text-[10.5px] text-[var(--soft)]">
+                    · Soon
+                  </span>
                 </button>
               </Magnetic>
 
