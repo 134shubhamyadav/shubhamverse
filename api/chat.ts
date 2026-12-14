@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { GoogleGenAI, ThinkingLevel, type Content } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, type GenerateContentResponse } from "@google/genai";
 
 const CHAT_MODELS = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"] as const;
 
@@ -52,61 +52,103 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   try {
     const body = await readJsonBody(req);
-    const message = typeof body.message === "string" ? body.message.trim() : "";
-    if (!message) {
+    const rawMessages = Array.isArray(body.messages) ? body.messages : [];
+
+    const sanitized: Array<{ role: "user" | "model"; text: string }> = [];
+    for (const item of rawMessages.slice(-16)) {
+      if (
+        item &&
+        typeof item === "object" &&
+        "role" in item &&
+        "text" in item &&
+        (item.role === "user" || item.role === "model") &&
+        typeof item.text === "string"
+      ) {
+        const trimmed = item.text.trim().slice(0, 1600);
+        if (trimmed) {
+          sanitized.push({ role: item.role, text: trimmed });
+        }
+      }
+    }
+
+    // Ensure conversation starts with user and alternates/merges cleanly
+    const normalized: Array<{ role: "user" | "model"; text: string }> = [];
+    for (const msg of sanitized) {
+      if (normalized.length === 0 && msg.role === "model") continue;
+      const prev = normalized[normalized.length - 1];
+      if (prev && prev.role === msg.role) {
+        prev.text = `${prev.text}\n${msg.text}`;
+      } else {
+        normalized.push({ ...msg });
+      }
+    }
+
+    const lastMsg = normalized[normalized.length - 1];
+    if (!lastMsg || lastMsg.role !== "user") {
       res.statusCode = 400;
       res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify({ error: "Message is required." }));
+      res.end(JSON.stringify({ error: "Please provide a message." }));
       return;
     }
 
-    const history = Array.isArray(body.history) ? body.history : [];
-    const contents: Content[] = history
-      .filter(
-        (m): m is { role: string; text: string } =>
-          Boolean(m && typeof m === "object" && "text" in m && typeof (m as { text: unknown }).text === "string")
-      )
-      .slice(-10)
-      .map((m) => ({
-        role: m.role === "model" ? "model" : "user",
-        parts: [{ text: m.text }],
-      }));
-    contents.push({ role: "user", parts: [{ text: message }] });
+    const history = normalized.slice(0, -1).map((m) => ({
+      role: m.role,
+      parts: [{ text: m.text }],
+    }));
 
     const ai = new GoogleGenAI({ apiKey });
-    let reply = "";
+    let stream: AsyncGenerator<GenerateContentResponse> | null = null;
     let lastErr: unknown = null;
 
-    for (const model of CHAT_MODELS) {
+    for (const modelName of CHAT_MODELS) {
       try {
-        const result = await ai.models.generateContent({
-          model,
-          contents,
+        const chat = ai.chats.create({
+          model: modelName,
+          history,
           config: {
             systemInstruction: PORTFOLIO_SYSTEM_INSTRUCTION,
-            ...(model === "gemini-4-hydrogen"
+            ...(modelName === "gemini-4-hydrogen"
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
           },
         });
-        reply = result.text?.trim() || "";
-        if (reply) break;
+        stream = await chat.sendMessageStream({ message: lastMsg.text });
+        break;
       } catch (err) {
         lastErr = err;
+        const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+        if (msg.includes("503") || msg.includes("unavailable") || msg.includes("high demand")) {
+          continue;
+        }
+        throw err;
       }
     }
 
-    if (!reply) {
-      throw lastErr ?? new Error("No response from Gemini.");
+    if (!stream) {
+      throw lastErr ?? new Error("No available Gemini model.");
     }
 
     res.statusCode = 200;
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({ reply }));
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+
+    for await (const chunk of stream) {
+      if (chunk.text) {
+        res.write(`data: ${JSON.stringify({ text: chunk.text })}\n\n`);
+      }
+    }
+    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+    res.end();
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Failed to generate reply.";
-    res.statusCode = 500;
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({ error: msg }));
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ error: msg }));
+    } else {
+      res.write(`data: ${JSON.stringify({ error: msg })}\n\n`);
+      res.end();
+    }
   }
 }
