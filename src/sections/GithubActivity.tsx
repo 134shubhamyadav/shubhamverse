@@ -194,7 +194,7 @@ export function GithubActivity() {
 
             {/* Responsive Heatmap Matrix */}
             <div className="mt-6 overflow-x-auto pb-1">
-              <div className="inline-grid grid-flow-col grid-rows-7 gap-[3.5px]">
+              <div className="mx-auto grid w-max grid-flow-col grid-rows-7 gap-[3.5px] xl:gap-[5px]">
                 {cells.map((cell, idx) =>
                   cell ? (
                     <button
@@ -204,7 +204,7 @@ export function GithubActivity() {
                       onFocus={() => setHovered(cell)}
                       onMouseLeave={() => setHovered(null)}
                       aria-label={`${cell.count} contributions on ${cell.date}`}
-                      className={`size-[11px] sm:size-[12.5px] rounded-[2px] transition-transform duration-100 hover:scale-125 cursor-pointer ${
+                      className={`size-[11px] sm:size-[13px] xl:size-[15px] rounded-[2.5px] transition-transform duration-100 hover:scale-125 cursor-pointer ${
                         LEVEL_CLASSES[cell.level] ?? LEVEL_CLASSES[0]
                       }`}
                     />
@@ -212,7 +212,7 @@ export function GithubActivity() {
                     <span
                       key={`empty-${idx}`}
                       aria-hidden="true"
-                      className="size-[11px] sm:size-[12.5px]"
+                      className="size-[11px] sm:size-[13px] xl:size-[15px]"
                     />
                   )
                 )}
