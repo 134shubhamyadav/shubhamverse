@@ -277,7 +277,7 @@ export function Background() {
                                   src={cert.image}
                                   alt={`${cert.title} — ${cert.issuer}`}
                                   loading="lazy"
-                                  className="aspect-[4/3] w-full bg-[var(--bg)]/40 object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                                  className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                                 />
                                 <span className="absolute right-2.5 bottom-2.5 rounded border border-[var(--line-strong)] bg-[var(--bg)]/90 px-2.5 py-1 font-mono text-[10px] text-[var(--fg)] backdrop-blur-sm">
                                   Inspect

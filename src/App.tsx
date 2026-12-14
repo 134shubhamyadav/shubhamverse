@@ -10,6 +10,7 @@ import { Nav } from "@/src/components/Nav";
 import { Footer } from "@/src/components/Footer";
 import { CommandPalette } from "@/src/components/CommandPalette";
 import { ResumeModal } from "@/src/components/ResumeModal";
+import { CustomizeDrawer } from "@/src/components/CustomizeDrawer";
 import { PortfolioChatbot } from "@/src/components/PortfolioChatbot";
 import { SectionRail } from "@/src/components/SectionRail";
 import { Hero } from "@/src/sections/Hero";
@@ -25,6 +26,7 @@ import type { Project } from "@/src/config/site";
 function PortfolioShell() {
   const { route, navigate, showToast, toast } = usePortfolio();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [customizerOpen, setCustomizerOpen] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [queuedPrompt, setQueuedPrompt] = useState<{
@@ -37,7 +39,7 @@ function PortfolioShell() {
     isDeveloping: boolean;
   } | null>(null);
 
-  useLenisSmoothScroll(paletteOpen || resumeOpen);
+  useLenisSmoothScroll(paletteOpen || resumeOpen || customizerOpen);
 
   const handleAskAI = (prompt: string) => {
     setQueuedPrompt({ id: Date.now(), text: prompt });
@@ -66,7 +68,7 @@ function PortfolioShell() {
   }, []);
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[var(--bg)] text-[var(--fg)]">
+    <div className="relative min-h-screen bg-[var(--bg)] text-[var(--fg)]">
       <ScrollProgress />
       <ArchitecturalCursor />
       <Nav onOpenPalette={() => setPaletteOpen(true)} />
@@ -131,16 +133,22 @@ function PortfolioShell() {
         </AnimatePresence>
       </main>
 
-      <Footer />
+      <Footer onOpenCustomizer={() => setCustomizerOpen(true)} />
 
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
+        onOpenCustomizer={() => setCustomizerOpen(true)}
         onOpenResume={() => setResumeOpen(true)}
         onOpenChat={() => setChatOpen(true)}
       />
 
       <ResumeModal open={resumeOpen} onClose={() => setResumeOpen(false)} />
+
+      <CustomizeDrawer
+        open={customizerOpen}
+        onClose={() => setCustomizerOpen(false)}
+      />
 
       <PortfolioChatbot
         open={chatOpen}

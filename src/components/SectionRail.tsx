@@ -14,51 +14,25 @@ export function SectionRail() {
   const [activeId, setActiveId] = useState("top");
 
   useEffect(() => {
-    let io: IntersectionObserver | null = null;
-    let timer: number | null = null;
-    let cancelled = false;
+    const elements = CHAPTERS.map((c) => document.getElementById(c.id)).filter(
+      (el): el is HTMLElement => Boolean(el)
+    );
+    if (elements.length === 0) return;
 
-    const handleScroll = () => {
-      if (window.scrollY < 80) {
-        setActiveId("top");
-      }
-    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) {
+          setActiveId(visible[0].target.id);
+        }
+      },
+      { rootMargin: "-22% 0px -60% 0px", threshold: 0.05 }
+    );
 
-    const attach = () => {
-      if (cancelled) return;
-      const elements = CHAPTERS.map((c) => document.getElementById(c.id)).filter(
-        (el): el is HTMLElement => Boolean(el)
-      );
-      if (elements.length === 0) {
-        timer = window.setTimeout(attach, 60);
-        return;
-      }
-
-      io = new IntersectionObserver(
-        (entries) => {
-          const visible = entries
-            .filter((entry) => entry.isIntersecting)
-            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-          if (visible[0]?.target.id) {
-            setActiveId(visible[0].target.id);
-          }
-        },
-        { rootMargin: "-22% 0px -60% 0px", threshold: 0.05 }
-      );
-
-      elements.forEach((el) => io!.observe(el));
-      window.addEventListener("scroll", handleScroll, { passive: true });
-      handleScroll();
-    };
-
-    attach();
-
-    return () => {
-      cancelled = true;
-      if (timer !== null) window.clearTimeout(timer);
-      io?.disconnect();
-      window.removeEventListener("scroll", handleScroll);
-    };
+    elements.forEach((el) => io.observe(el));
+    return () => io.disconnect();
   }, []);
 
   const handleJump = (id: string) => {

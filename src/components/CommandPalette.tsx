@@ -32,11 +32,13 @@ interface PaletteItem {
 export function CommandPalette({
   open,
   onClose,
+  onOpenCustomizer,
   onOpenResume,
   onOpenChat,
 }: {
   open: boolean;
   onClose: () => void;
+  onOpenCustomizer: () => void;
   onOpenResume: () => void;
   onOpenChat: () => void;
 }) {
@@ -105,6 +107,17 @@ export function CommandPalette({
         action: () => {
           toggleTheme();
           onClose();
+        },
+      },
+      {
+        id: "action-customize",
+        group: "Actions",
+        title: "Edit Portfolio",
+        subtitle: "Update profile, projects, and links",
+        icon: <SlidersHorizontal className="size-4" />,
+        action: () => {
+          onClose();
+          onOpenCustomizer();
         },
       },
       {
@@ -219,6 +232,7 @@ export function CommandPalette({
     copied,
     navigate,
     onClose,
+    onOpenCustomizer,
     onOpenResume,
     onOpenChat,
     toggleTheme,
