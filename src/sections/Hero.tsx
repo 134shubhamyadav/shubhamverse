@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
-import { ArrowDownRight, FileText, RotateCw } from "lucide-react";
+import { ArrowDownRight, Download, FileText, Mail, RotateCw } from "lucide-react";
 import { Container, CornerMarks } from "@/src/components/Layout";
 import { UnicornMeshCanvas } from "@/src/components/UnicornMeshCanvas";
-import { SplineHeroStage } from "@/src/components/SplineHeroStage";
 import { GitHubIcon, InstagramIcon, LinkedInIcon } from "@/src/components/Icons";
 import {
   Magnetic,
@@ -15,6 +14,14 @@ import {
 } from "@/src/components/MotionPrimitives";
 import { usePortfolio } from "@/src/context/PortfolioContext";
 import { formatOrdinal, usePortalViews } from "@/src/hooks/usePortalViews";
+import { copyTextSafe } from "@/src/lib/clipboard";
+import { downloadResumePdf } from "@/src/lib/resumePdf";
+
+const SplineHeroStage = lazy(() =>
+  import("@/src/components/SplineHeroStage").then((m) => ({
+    default: m.SplineHeroStage,
+  }))
+);
 
 const MARQUEE_ITEMS = [
   "RailGrid India",
@@ -36,6 +43,30 @@ const MARQUEE_ITEMS = [
   "OpenAPI 3.1",
 ];
 
+function useEnableDesktop3D(): boolean {
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isDesktop = window.matchMedia("(min-width: 640px)").matches;
+    const nav = navigator as Navigator & {
+      connection?: { saveData?: boolean };
+      deviceMemory?: number;
+    };
+    const lowEnd =
+      Boolean(nav.connection?.saveData) ||
+      (typeof nav.deviceMemory === "number" && nav.deviceMemory < 4);
+
+    if (!reduced && isDesktop && !lowEnd) {
+      // Defer Three.js chunk load until after initial paint settles
+      const timer = window.setTimeout(() => setEnabled(true), 120);
+      return () => window.clearTimeout(timer);
+    }
+  }, []);
+
+  return enabled;
+}
+
 export function Hero({
   onOpenResume,
 }: {
@@ -46,15 +77,16 @@ export function Hero({
   const [imgIndex, setImgIndex] = useState(0);
   const [avatarError, setAvatarError] = useState(false);
   const [mumbaiTime, setMumbaiTime] = useState("");
-  const { visitorNumber, totalViews, note } = usePortalViews();
+  const { visitorNumber, totalViews, source, note } = usePortalViews();
+  const enable3D = useEnableDesktop3D();
   const sectionRef = useRef<HTMLElement>(null);
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ["start start", "end start"],
   });
-  const cardY = useTransform(scrollYProgress, [0, 1], [0, 26]);
-  const copyY = useTransform(scrollYProgress, [0, 1], [0, -12]);
+  const cardY = useTransform(scrollYProgress, [0, 1], [0, 24]);
+  const copyY = useTransform(scrollYProgress, [0, 1], [0, -10]);
 
   const titles =
     site.headlineTitles.length > 0 ? site.headlineTitles : [site.role];
@@ -95,10 +127,22 @@ export function Hero({
     setImgIndex((prev) => (prev + 1) % site.profileImages.length);
   };
 
-  const handleCopyEmail = () => {
-    navigator.clipboard.writeText(site.email).then(() => {
+  const handleCopyEmail = async () => {
+    const ok = await copyTextSafe(site.email);
+    if (ok) {
       showToast(`Copied ${site.email}`);
-    });
+    } else {
+      showToast(`Email: ${site.email}`);
+    }
+  };
+
+  const handleQuickDownloadResume = () => {
+    const ok = downloadResumePdf();
+    if (ok) {
+      showToast("Downloaded Shubham_Yadav_Resume.pdf");
+    } else {
+      onOpenResume();
+    }
   };
 
   const totalPhotos = site.profileImages.length;
@@ -117,7 +161,7 @@ export function Hero({
       aria-label="Introduction"
       className="relative overflow-x-clip"
     >
-      {/* Unicorn Studio-inspired interactive refractive light-mesh backdrop */}
+      {/* Interactive refractive light-mesh backdrop */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-[760px] overflow-hidden"
@@ -130,9 +174,9 @@ export function Hero({
       </div>
 
       <Container className="relative z-10 pt-6 pb-14 sm:pt-8 sm:pb-16 lg:pt-9 lg:pb-20">
-        {/* Centered Glassmorphism Oval Visitor Greeting right below Navbar */}
+        {/* Centered glassmorphism greeting pill (live visits only) */}
         <div className="mb-8 flex min-h-[36px] justify-center sm:mb-10">
-          {visitorNumber !== null && (
+          {source === "live" && visitorNumber !== null ? (
             <motion.div
               initial={{ opacity: 0, y: -8, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -158,17 +202,34 @@ export function Hero({
                     ·
                   </span>
                   <span className="font-mono text-[11px] text-[var(--soft)] tabular-nums">
-                    {totalViews.toLocaleString("en-US")} visits
+                    {totalViews.toLocaleString("en-US")} live visits
                   </span>
                 </>
               )}
+            </motion.div>
+          ) : (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+              className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-[var(--line-strong)]/65 bg-[var(--card)]/78 px-4 py-1.5 text-[12.5px] text-[var(--muted)] ring-1 ring-inset ring-white/65 dark:ring-white/10 backdrop-blur-xl"
+            >
+              <span className="font-mono text-[11.5px] text-[var(--accent)] font-medium">
+                {site.location}
+              </span>
+              <span aria-hidden="true" className="text-[var(--soft)]">
+                ·
+              </span>
+              <span className="font-editorial italic text-[14.5px] text-[var(--fg)]">
+                Stay curious.
+              </span>
             </motion.div>
           )}
         </div>
 
         {/* Asymmetric Split-Screen Hero */}
         <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12 lg:gap-10">
-          {/* Left Column: Expressive Bricolage Grotesque Typography & Kinetic CTAs */}
+          {/* Left Column: Expressive Bricolage Grotesque Typography & Recruiter CTAs */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -193,7 +254,7 @@ export function Hero({
               </span>
             </div>
 
-            <h1 className="mt-5 font-display text-[48px] sm:text-[64px] lg:text-[76px] font-bold leading-[0.95] tracking-[-0.038em] text-[var(--fg)] text-balance">
+            <h1 className="mt-5 font-display text-[46px] sm:text-[62px] lg:text-[74px] font-bold leading-[0.95] tracking-[-0.038em] text-[var(--fg)] text-balance">
               <SplitHeadline text={site.name} />
             </h1>
 
@@ -220,7 +281,7 @@ export function Hero({
               {site.tagline}
             </p>
 
-            {/* Primary CTA & Utility Row */}
+            {/* Primary Recruiter Action Row: Explore Projects · Resume PDF · Contact */}
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Magnetic strength={0.18}>
                 <button
@@ -228,37 +289,52 @@ export function Hero({
                   onClick={() => navigate("home", "projects")}
                   className="group inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-[13px] font-semibold text-[var(--accent-fg)] shadow-[0_10px_26px_-10px_var(--accent-glow)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 cursor-pointer whitespace-nowrap"
                 >
-                  <span>Selected Work</span>
+                  <span>Explore Projects</span>
                   <ArrowDownRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:translate-y-0.5" />
                 </button>
               </Magnetic>
 
-              <Magnetic strength={0.15}>
+              <div className="inline-flex items-center overflow-hidden rounded-lg border border-[var(--line-strong)] bg-[var(--card)]/90 backdrop-blur-sm">
                 <button
                   type="button"
                   onClick={onOpenResume}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[var(--line-strong)] bg-[var(--card)]/90 px-4 py-2.5 text-[13px] font-medium text-[var(--fg)] backdrop-blur-sm transition-all duration-150 hover:border-[var(--accent)]/60 hover:bg-[var(--hover)] cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 text-[13px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--hover)] cursor-pointer whitespace-nowrap"
                 >
-                  <FileText className="size-3.5 text-[var(--muted)]" />
+                  <FileText className="size-3.5 text-[var(--accent)]" />
                   <span>Resume</span>
-                  <span className="font-mono text-[10.5px] text-[var(--soft)]">
-                    · Soon
-                  </span>
                 </button>
-              </Magnetic>
+                <button
+                  type="button"
+                  onClick={handleQuickDownloadResume}
+                  title="Download ATS PDF Resume"
+                  aria-label="Download Shubham Yadav Resume PDF"
+                  className="inline-flex items-center justify-center border-l border-[var(--line)] px-3 py-2.5 text-[var(--muted)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--accent)] cursor-pointer"
+                >
+                  <Download className="size-3.5" />
+                </button>
+              </div>
 
               <button
                 type="button"
-                onClick={handleCopyEmail}
+                onClick={() => navigate("home", "contact")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)]/70 px-3.5 py-2.5 text-[13px] font-medium text-[var(--fg)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--hover)] cursor-pointer whitespace-nowrap"
+              >
+                <Mail className="size-3.5 text-[var(--muted)]" />
+                <span>Contact</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleCopyEmail()}
                 title="Click to copy email"
-                className="px-2 py-1.5 font-mono text-[12px] text-[var(--soft)] transition-colors hover:text-[var(--accent)] cursor-pointer"
+                className="px-1.5 py-1.5 font-mono text-[12px] text-[var(--soft)] transition-colors hover:text-[var(--accent)] cursor-pointer"
               >
                 <TextScramble text={site.email} />
               </button>
             </div>
           </motion.div>
 
-          {/* Right Column: Spline Interactive 3D Stage + Crossfade Portrait Card */}
+          {/* Right Column: Adaptive Lazy 3D Stage + Crossfade Portrait Card */}
           <motion.div
             initial={{ opacity: 0, scale: 0.97, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -266,13 +342,25 @@ export function Hero({
             transition={{ duration: 0.6, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
             className="lg:col-span-5"
           >
-            <div className="surface-elevated relative flex h-full min-h-[420px] sm:min-h-[460px] lg:min-h-[490px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)]/85 p-6 sm:p-8 backdrop-blur-md">
+            <div className="surface-elevated relative flex h-full min-h-[390px] sm:min-h-[460px] lg:min-h-[490px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)]/85 p-6 sm:p-8 backdrop-blur-md">
               <CornerMarks />
 
-              {/* Spline-inspired real-time Three.js 3D sculptural backdrop */}
-              <div className="absolute inset-0 opacity-90">
-                <SplineHeroStage />
-              </div>
+              {/* Lightweight CSS halo on mobile/reduced-motion; Spline 3D stage on capable desktop */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    "radial-gradient(circle at 50% 48%, var(--accent-soft) 0%, transparent 66%)",
+                }}
+              />
+              {enable3D && (
+                <div className="absolute inset-0 opacity-90">
+                  <Suspense fallback={null}>
+                    <SplineHeroStage />
+                  </Suspense>
+                </div>
+              )}
 
               {/* Centered Editorial Portrait Frame */}
               <div className="relative z-10 w-full max-w-[262px] xl:max-w-[290px]">
@@ -291,8 +379,11 @@ export function Hero({
                             key={currentAvatar}
                             src={currentAvatar}
                             alt={site.name}
+                            width={290}
+                            height={362}
                             referrerPolicy="no-referrer"
                             loading="eager"
+                            decoding="async"
                             onError={() => setAvatarError(true)}
                             initial={{ opacity: 0, scale: 1.04, filter: "blur(6px)" }}
                             animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}

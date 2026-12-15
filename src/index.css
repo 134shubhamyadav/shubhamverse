@@ -81,7 +81,7 @@ body {
   letter-spacing: 0.008em;
 }
 
-/* Display typography — Bricolage Grotesque across architectural headings */
+/* Display typography: Bricolage Grotesque across headings */
 .font-display,
 .font-serif {
   font-family: var(--font-display);
@@ -153,6 +153,50 @@ body {
 
 .animate-marquee {
   animation: marquee 32s linear infinite;
+  will-change: transform;
+}
+
+@keyframes chatOrbFloatA {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-24px, 28px, 0) scale(1.08);
+  }
+}
+
+@keyframes chatOrbFloatB {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(26px, -22px, 0) scale(1.06);
+  }
+}
+
+@keyframes chatStreamSweep {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(220%, 0, 0);
+  }
+}
+
+.chat-orb-primary {
+  animation: chatOrbFloatA 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.chat-orb-secondary {
+  animation: chatOrbFloatB 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.chat-stream-sweep {
+  animation: chatStreamSweep 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   will-change: transform;
 }
 

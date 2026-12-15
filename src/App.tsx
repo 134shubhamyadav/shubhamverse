@@ -77,19 +77,26 @@ function PortfolioShell() {
         <div className="mx-auto hidden h-full w-full max-w-[1360px] border-x border-[var(--line)]/55 xl:block" />
       </div>
 
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-[var(--accent)] focus:px-4 focus:py-2 focus:font-mono focus:text-[12px] focus:font-medium focus:text-[var(--accent-fg)] focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       <ScrollProgress />
       <ArchitecturalCursor />
       <Nav onOpenPalette={() => setPaletteOpen(true)} />
       {route === "home" && <SectionRail />}
 
-      <main className="relative z-10">
+      <main id="main-content" tabIndex={-1} className="relative z-10 focus:outline-none">
         <AnimatePresence mode="wait">
           <motion.div
             key={route}
-            initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            exit={{ opacity: 0, y: -6, filter: "blur(3px)" }}
-            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
           >
             {route === "home" && (
               <>

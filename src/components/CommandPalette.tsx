@@ -21,6 +21,8 @@ import {
 import { ShubhLogoIcon } from "@/src/components/Icons";
 import { usePortfolio } from "@/src/context/PortfolioContext";
 import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
+import { useDialogA11y } from "@/src/hooks/useDialogA11y";
+import { copyTextSafe } from "@/src/lib/clipboard";
 
 interface PaletteItem {
   id: string;
@@ -48,15 +50,16 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [copied, setCopied] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useBodyScrollLock(open);
+  useDialogA11y(open, dialogRef, onClose, inputRef);
 
   useEffect(() => {
     if (open) {
       setQuery("");
       setSelectedIndex(0);
-      window.setTimeout(() => inputRef.current?.focus(), 40);
     }
   }, [open]);
 
@@ -76,8 +79,9 @@ export function CommandPalette({
       {
         id: "action-resume",
         group: "Actions",
-        title: "Resume (Coming Soon)",
-        subtitle: "Updated PDF edition in progress",
+        title: "View & Download Resume PDF",
+        subtitle: "Interactive ATS curriculum vitae with instant PDF download",
+        keywords: "cv pdf download hire recruiter",
         icon: <FileText className="size-4" />,
         action: () => {
           onClose();
@@ -91,13 +95,18 @@ export function CommandPalette({
         subtitle: site.email,
         icon: copied ? <Check className="size-4" /> : <Copy className="size-4" />,
         action: () => {
-          navigator.clipboard.writeText(site.email).then(() => {
-            setCopied(true);
-            showToast(`Copied ${site.email}`);
-            window.setTimeout(() => {
-              setCopied(false);
+          void copyTextSafe(site.email).then((ok) => {
+            if (ok) {
+              setCopied(true);
+              showToast(`Copied ${site.email}`);
+              window.setTimeout(() => {
+                setCopied(false);
+                onClose();
+              }, 600);
+            } else {
+              showToast(`Email: ${site.email}`);
               onClose();
-            }, 600);
+            }
           });
         },
       },
@@ -264,10 +273,7 @@ export function CommandPalette({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      } else if (e.key === "ArrowDown") {
+      if (e.key === "ArrowDown") {
         e.preventDefault();
         setSelectedIndex((prev) =>
           filtered.length > 0 ? (prev + 1) % filtered.length : 0
@@ -286,7 +292,19 @@ export function CommandPalette({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, filtered, selectedIndex, onClose]);
+  }, [open, filtered, selectedIndex]);
+
+  useEffect(() => {
+    if (!open) return;
+    const activeItem = filtered[selectedIndex];
+    if (!activeItem) return;
+    const el = document.getElementById(`cmd-opt-${activeItem.id}`);
+    el?.scrollIntoView({ block: "nearest" });
+  }, [open, filtered, selectedIndex]);
+
+  const activeItemId = filtered[selectedIndex]
+    ? `cmd-opt-${filtered[selectedIndex].id}`
+    : undefined;
 
   const groups: Array<PaletteItem["group"]> = [
     "Actions",
@@ -307,6 +325,8 @@ export function CommandPalette({
           className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 px-4 pt-[12vh] backdrop-blur-sm overscroll-none"
         >
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             initial={{ opacity: 0, scale: 0.98, y: -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: -6 }}
@@ -317,13 +337,18 @@ export function CommandPalette({
             role="dialog"
             aria-modal="true"
             aria-label="Command palette"
-            className="flex max-h-[76vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl"
+            className="flex max-h-[76vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl focus:outline-none"
           >
             <div className="flex shrink-0 items-center gap-3 border-b border-[var(--line)] px-4 py-3.5">
               <Search className="size-4 text-[var(--soft)] shrink-0" />
               <input
                 ref={inputRef}
                 type="text"
+                role="combobox"
+                aria-expanded="true"
+                aria-controls="command-palette-listbox"
+                aria-activedescendant={activeItemId}
+                aria-autocomplete="list"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search projects, sections, or commands..."
@@ -348,6 +373,9 @@ export function CommandPalette({
             </div>
 
             <div
+              id="command-palette-listbox"
+              role="listbox"
+              aria-label="Command palette results"
               data-lenis-prevent
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
             >
@@ -370,16 +398,23 @@ export function CommandPalette({
                         return (
                           <button
                             key={item.id}
+                            id={`cmd-opt-${item.id}`}
+                            role="option"
+                            aria-selected={isSelected}
                             type="button"
                             onMouseEnter={() => setSelectedIndex(globalIdx)}
                             onClick={item.action}
                             className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors cursor-pointer ${
                               isSelected
-                                ? "bg-[var(--chip)] text-[var(--fg)]"
+                                ? "bg-[var(--accent-soft)] text-[var(--fg)] ring-1 ring-inset ring-[var(--accent)]/35"
                                 : "text-[var(--muted)] hover:bg-[var(--hover)]"
                             }`}
                           >
-                            <span className="shrink-0 text-[var(--muted)]">
+                            <span
+                              className={`shrink-0 ${
+                                isSelected ? "text-[var(--accent)]" : "text-[var(--muted)]"
+                              }`}
+                            >
                               {item.icon}
                             </span>
                             <div className="min-w-0 flex-1">

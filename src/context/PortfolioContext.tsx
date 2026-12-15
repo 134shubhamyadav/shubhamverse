@@ -4,7 +4,7 @@ import { defaultSite, type PortfolioConfig } from "@/src/config/site";
 export type RouteKey = "home" | "projects" | "background" | "skills" | "contact";
 export type ThemeMode = "dark" | "light";
 
-const STORAGE_KEY_CONFIG = "shubham_portfolio_config_v11";
+const STORAGE_KEY_CONFIG = "shubham_portfolio_config_v12";
 const STORAGE_KEY_THEME = "shubham_portfolio_theme_v3";
 
 interface PortfolioContextValue {
@@ -103,21 +103,27 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
-    document.title = `${site.name} — ${site.role}`;
+    document.title = `${site.name} | ${site.role}`;
   }, [site.name, site.role]);
 
   useEffect(() => {
-    const onHashChange = () => {
+    const syncFromLocation = () => {
       const parsed = parseHashRoute();
       setRoute(parsed.route);
       if (parsed.anchor) {
         window.setTimeout(() => {
           document.getElementById(parsed.anchor!)?.scrollIntoView({ behavior: "smooth" });
         }, 80);
+      } else {
+        window.scrollTo({ top: 0, behavior: "auto" });
       }
     };
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    window.addEventListener("hashchange", syncFromLocation);
+    window.addEventListener("popstate", syncFromLocation);
+    return () => {
+      window.removeEventListener("hashchange", syncFromLocation);
+      window.removeEventListener("popstate", syncFromLocation);
+    };
   }, []);
 
   const showToast = (message: string) => {

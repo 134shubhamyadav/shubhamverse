@@ -23,6 +23,7 @@ import {
   TextScramble,
 } from "@/src/components/MotionPrimitives";
 import { usePortfolio } from "@/src/context/PortfolioContext";
+import { copyTextSafe } from "@/src/lib/clipboard";
 
 const INQUIRY_SCOPES = [
   {
@@ -66,6 +67,12 @@ export function Contact({
   const [senderName, setSenderName] = useState("");
   const [senderEmail, setSenderEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [formErrors, setFormErrors] = useState<{
+    name?: string;
+    email?: string;
+    message?: string;
+  }>({});
+  const [submittedNote, setSubmittedNote] = useState<string | null>(null);
 
   useEffect(() => {
     if (!prefilledCollaboration) return;
@@ -75,29 +82,69 @@ export function Contact({
         ? `Hi Shubham, I saw that ${prefilledCollaboration.projectTitle} is currently in its developing phase and open to collaboration. I'd love to contribute or co-build with you on `
         : `Hi Shubham, I'd love to collaborate on ${prefilledCollaboration.projectTitle}. Here's what I have in mind: `
     );
+    setFormErrors((prev) => ({ ...prev, message: undefined }));
   }, [prefilledCollaboration]);
 
   const activeScope =
     INQUIRY_SCOPES.find((item) => item.id === scope) ?? INQUIRY_SCOPES[0];
 
-  const handleCopyEmail = () => {
-    navigator.clipboard.writeText(site.email).then(() => {
+  const handleCopyEmail = async () => {
+    const ok = await copyTextSafe(site.email);
+    if (ok) {
       setCopiedEmail(true);
       showToast(`Copied ${site.email}`);
       window.setTimeout(() => setCopiedEmail(false), 1800);
-    });
+    } else {
+      showToast(`Direct email: ${site.email}`);
+    }
+  };
+
+  const validateFields = (): boolean => {
+    const next: { name?: string; email?: string; message?: string } = {};
+    if (senderName.trim().length < 2) {
+      next.name = "Please enter your name (at least 2 characters).";
+    }
+    const emailVal = senderEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+      next.email = "Please enter a valid email address.";
+    }
+    if (message.trim().length < 10) {
+      next.message = "Please add a short note (at least 10 characters).";
+    }
+    setFormErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const buildDraftPayload = () => {
+    const subjectText = `[${scope}] Inquiry from ${senderName.trim()}`;
+    const bodyText = `Scope: ${scope}\nName: ${senderName.trim()}\nEmail: ${senderEmail.trim()}\n\n${message.trim()}`;
+    return { subjectText, bodyText };
   };
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
-    const subject = encodeURIComponent(
-      `[${scope}] Inquiry from ${senderName.trim() || "Visitor"}`
+    if (!validateFields()) return;
+    const { subjectText, bodyText } = buildDraftPayload();
+    window.location.href = `mailto:${site.email}?subject=${encodeURIComponent(
+      subjectText
+    )}&body=${encodeURIComponent(bodyText)}`;
+    setSubmittedNote(
+      `Email draft prepared for ${site.email}. No mail client? Use "Copy Draft" below.`
     );
-    const body = encodeURIComponent(
-      `Scope: ${scope}\nName: ${senderName.trim()}\nEmail: ${senderEmail.trim()}\n\n${message.trim()}`
-    );
-    window.location.href = `mailto:${site.email}?subject=${subject}&body=${body}`;
     showToast("Opening email draft...");
+  };
+
+  const handleCopyDraft = async () => {
+    if (!validateFields()) return;
+    const { subjectText, bodyText } = buildDraftPayload();
+    const fullText = `To: ${site.email}\nSubject: ${subjectText}\n\n${bodyText}`;
+    const ok = await copyTextSafe(fullText);
+    if (ok) {
+      setSubmittedNote(`Copied complete message draft for ${site.email}.`);
+      showToast("Inquiry draft copied to clipboard");
+    } else {
+      showToast(`Email directly at ${site.email}`);
+    }
   };
 
   const socialCards = [
@@ -152,7 +199,7 @@ export function Contact({
                     <Mail className="size-4 text-[var(--muted)]" />
                     <button
                       type="button"
-                      onClick={handleCopyEmail}
+                      onClick={() => void handleCopyEmail()}
                       className="font-mono text-[13px] transition-opacity hover:opacity-75 cursor-pointer"
                     >
                       <TextScramble text={site.email} />
@@ -160,12 +207,12 @@ export function Contact({
                   </div>
                   <button
                     type="button"
-                    onClick={handleCopyEmail}
+                    onClick={() => void handleCopyEmail()}
                     className="inline-flex items-center gap-1 rounded border border-[var(--line)] bg-[var(--chip)] px-2.5 py-1 font-mono text-[10.5px] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--fg)] cursor-pointer"
                   >
                     {copiedEmail ? (
                       <>
-                        <Check className="size-3" />
+                        <Check className="size-3 text-[var(--accent)]" />
                         <span>Copied</span>
                       </>
                     ) : (
@@ -190,10 +237,10 @@ export function Contact({
                   <button
                     type="button"
                     onClick={onOpenResume}
-                    className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--muted)] underline decoration-[var(--line-strong)] underline-offset-4 hover:text-[var(--fg)] cursor-pointer"
+                    className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--accent)] underline decoration-[var(--accent)]/40 underline-offset-4 hover:opacity-80 cursor-pointer"
                   >
                     <FileText className="size-3" />
-                    <span>Resume · Coming soon</span>
+                    <span>View / Download Resume PDF</span>
                   </button>
                 </div>
               </div>
@@ -250,7 +297,7 @@ export function Contact({
                       onClick={() => setScope(item.id)}
                       className={`relative rounded-md border px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
                         active
-                          ? "border-transparent text-[var(--bg)] font-medium"
+                          ? "border-transparent text-[var(--accent-fg)] font-medium"
                           : "border-[var(--line)] bg-[var(--bg)] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--fg)]"
                       }`}
                     >
@@ -258,7 +305,7 @@ export function Contact({
                         <motion.span
                           layoutId="contact-scope-pill"
                           transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                          className="absolute inset-0 rounded-md bg-[var(--fg)]"
+                          className="absolute inset-0 rounded-md bg-[var(--accent)]"
                         />
                       )}
                       <span className="relative z-10">{item.id}</span>
@@ -267,7 +314,7 @@ export function Contact({
                 })}
               </div>
 
-              <form onSubmit={handleSend} className="mt-5 space-y-4">
+              <form onSubmit={handleSend} noValidate className="mt-5 space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label
@@ -280,11 +327,27 @@ export function Contact({
                       id="contact-name"
                       type="text"
                       required
+                      aria-invalid={Boolean(formErrors.name)}
+                      aria-describedby={formErrors.name ? "contact-name-error" : undefined}
                       value={senderName}
-                      onChange={(e) => setSenderName(e.target.value)}
+                      onChange={(e) => {
+                        setSenderName(e.target.value);
+                        if (formErrors.name) {
+                          setFormErrors((prev) => ({ ...prev, name: undefined }));
+                        }
+                      }}
                       placeholder="Your name"
-                      className="w-full rounded-md border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2 text-[13px] text-[var(--fg)] placeholder:text-[var(--soft)] focus:border-[var(--line-strong)] focus:outline-none"
+                      className="w-full rounded-md border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2 text-[13px] text-[var(--fg)] placeholder:text-[var(--soft)] focus:border-[var(--accent)] focus:outline-none"
                     />
+                    {formErrors.name && (
+                      <p
+                        id="contact-name-error"
+                        role="alert"
+                        className="mt-1 font-mono text-[10.5px] text-rose-600 dark:text-rose-400"
+                      >
+                        {formErrors.name}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label
@@ -297,11 +360,27 @@ export function Contact({
                       id="contact-email"
                       type="email"
                       required
+                      aria-invalid={Boolean(formErrors.email)}
+                      aria-describedby={formErrors.email ? "contact-email-error" : undefined}
                       value={senderEmail}
-                      onChange={(e) => setSenderEmail(e.target.value)}
+                      onChange={(e) => {
+                        setSenderEmail(e.target.value);
+                        if (formErrors.email) {
+                          setFormErrors((prev) => ({ ...prev, email: undefined }));
+                        }
+                      }}
                       placeholder="you@company.com"
-                      className="w-full rounded-md border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2 text-[13px] text-[var(--fg)] placeholder:text-[var(--soft)] focus:border-[var(--line-strong)] focus:outline-none"
+                      className="w-full rounded-md border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2 text-[13px] text-[var(--fg)] placeholder:text-[var(--soft)] focus:border-[var(--accent)] focus:outline-none"
                     />
+                    {formErrors.email && (
+                      <p
+                        id="contact-email-error"
+                        role="alert"
+                        className="mt-1 font-mono text-[10.5px] text-rose-600 dark:text-rose-400"
+                      >
+                        {formErrors.email}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -316,23 +395,57 @@ export function Contact({
                     id="contact-message"
                     rows={4}
                     required
+                    aria-invalid={Boolean(formErrors.message)}
+                    aria-describedby={formErrors.message ? "contact-message-error" : undefined}
                     value={message}
-                    onChange={(e) => setMessage(e.target.value)}
+                    onChange={(e) => {
+                      setMessage(e.target.value);
+                      if (formErrors.message) {
+                        setFormErrors((prev) => ({ ...prev, message: undefined }));
+                      }
+                    }}
                     placeholder={activeScope.placeholder}
-                    className="w-full rounded-md border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 text-[13px] text-[var(--fg)] placeholder:text-[var(--soft)] focus:border-[var(--line-strong)] focus:outline-none"
+                    className="w-full rounded-md border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 text-[13px] text-[var(--fg)] placeholder:text-[var(--soft)] focus:border-[var(--accent)] focus:outline-none"
                   />
+                  {formErrors.message && (
+                    <p
+                      id="contact-message-error"
+                      role="alert"
+                      className="mt-1 font-mono text-[10.5px] text-rose-600 dark:text-rose-400"
+                    >
+                      {formErrors.message}
+                    </p>
+                  )}
                 </div>
+
+                {submittedNote && (
+                  <p
+                    role="status"
+                    className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3.5 py-2 font-mono text-[11px] text-[var(--fg)]"
+                  >
+                    {submittedNote}
+                  </p>
+                )}
 
                 <div className="flex flex-wrap items-center gap-3">
                   <Magnetic strength={0.14} className="inline-block">
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-2 rounded-md bg-[var(--fg)] px-5 py-2.5 text-[13px] font-semibold text-[var(--bg)] transition-opacity hover:opacity-90 cursor-pointer"
+                      className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-[13px] font-semibold text-[var(--accent-fg)] shadow-sm transition-all hover:brightness-110 cursor-pointer"
                     >
                       <Send className="size-3.5" />
                       <span>Compose Email</span>
                     </button>
                   </Magnetic>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyDraft()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-strong)] bg-[var(--bg)] px-3.5 py-2.5 font-mono text-[11.5px] text-[var(--fg)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
+                  >
+                    <Copy className="size-3.5 text-[var(--muted)]" />
+                    <span>Copy Draft</span>
+                  </button>
 
                   {onAskAI && (
                     <button

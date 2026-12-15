@@ -49,12 +49,14 @@ export interface GithubAnalyticsPayload {
   owner: string;
   fetchedAt: string;
   source: "live" | "partial" | "fallback";
+  fromCache?: boolean;
+  rateLimited?: boolean;
   repos: RepoAnalyticsRecord[];
   combinedWeekly: WeeklyBucket[];
 }
 
 const GITHUB_OWNER = "134shubhamyadav";
-const STORAGE_CACHE_KEY = "shubham_gh_analytics_cache_v1";
+const STORAGE_CACHE_KEY = "shubham_gh_analytics_cache_v2";
 const STORAGE_CACHE_TTL_MS = 15 * 60 * 1000;
 
 const VERIFIED_PROJECT_REPOS = [
@@ -64,7 +66,6 @@ const VERIFIED_PROJECT_REPOS = [
     title: "RailGrid India",
     primaryLanguage: "TypeScript",
     defaultStars: 2,
-    defaultSizeKb: 4820,
   },
   {
     id: "voicekhata",
@@ -72,7 +73,6 @@ const VERIFIED_PROJECT_REPOS = [
     title: "VoiceKhata",
     primaryLanguage: "TypeScript",
     defaultStars: 2,
-    defaultSizeKb: 2640,
   },
   {
     id: "brutalaudit",
@@ -80,7 +80,6 @@ const VERIFIED_PROJECT_REPOS = [
     title: "BrutalAudit",
     primaryLanguage: "TypeScript",
     defaultStars: 0,
-    defaultSizeKb: 3190,
   },
   {
     id: "netalens",
@@ -88,7 +87,6 @@ const VERIFIED_PROJECT_REPOS = [
     title: "NetaLens",
     primaryLanguage: "TypeScript",
     defaultStars: 0,
-    defaultSizeKb: 1840,
   },
   {
     id: "advenza",
@@ -96,7 +94,6 @@ const VERIFIED_PROJECT_REPOS = [
     title: "Advenza",
     primaryLanguage: "JavaScript",
     defaultStars: 2,
-    defaultSizeKb: 2150,
   },
   {
     id: "negotiate",
@@ -104,7 +101,6 @@ const VERIFIED_PROJECT_REPOS = [
     title: "NegotiAte",
     primaryLanguage: "TypeScript",
     defaultStars: 0,
-    defaultSizeKb: 1290,
   },
 ] as const;
 
@@ -175,7 +171,10 @@ function build12WeekBucketsFromAnchor(
   return buckets;
 }
 
-async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 6500): Promise<T | null> {
+async function fetchJsonWithStatus<T>(
+  url: string,
+  timeoutMs = 6500
+): Promise<{ data: T | null; rateLimited: boolean }> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -183,12 +182,15 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 6500): Promise<T
       headers: { Accept: "application/vnd.github+json" },
       signal: controller.signal,
     });
-    if (!res.ok) return null;
+    if (res.status === 403 || res.status === 429) {
+      return { data: null, rateLimited: true };
+    }
+    if (!res.ok) return { data: null, rateLimited: false };
     const ct = res.headers.get("content-type") || "";
-    if (!ct.includes("json")) return null;
-    return (await res.json()) as T;
+    if (!ct.includes("json")) return { data: null, rateLimited: false };
+    return { data: (await res.json()) as T, rateLimited: false };
   } catch {
-    return null;
+    return { data: null, rateLimited: false };
   } finally {
     window.clearTimeout(timer);
   }
@@ -242,9 +244,11 @@ async function fetchDirectFromGithub(): Promise<GithubAnalyticsPayload> {
     };
   };
 
-  const userRepos = await fetchJsonWithTimeout<GhRepoRaw[]>(
+  const userReposRes = await fetchJsonWithStatus<GhRepoRaw[]>(
     `https://api.github.com/users/${GITHUB_OWNER}/repos?per_page=100&sort=updated`
   );
+  const userRepos = userReposRes.data;
+  let rateLimited = userReposRes.rateLimited;
 
   const repoMap = new Map<string, GhRepoRaw>();
   if (Array.isArray(userRepos)) {
@@ -259,14 +263,19 @@ async function fetchDirectFromGithub(): Promise<GithubAnalyticsPayload> {
   const repoResults = await Promise.all(
     VERIFIED_PROJECT_REPOS.map(async (meta): Promise<RepoAnalyticsRecord> => {
       const ghRepo = repoMap.get(meta.repoName.toLowerCase());
-      const [commitsRaw, languagesRaw] = await Promise.all([
-        fetchJsonWithTimeout<GhCommitRaw[]>(
+      const [commitsRes, languagesRes] = await Promise.all([
+        fetchJsonWithStatus<GhCommitRaw[]>(
           `https://api.github.com/repos/${GITHUB_OWNER}/${encodeURIComponent(meta.repoName)}/commits?per_page=80`
         ),
-        fetchJsonWithTimeout<Record<string, number>>(
+        fetchJsonWithStatus<Record<string, number>>(
           `https://api.github.com/repos/${GITHUB_OWNER}/${encodeURIComponent(meta.repoName)}/languages`
         ),
       ]);
+      if (commitsRes.rateLimited || languagesRes.rateLimited) {
+        rateLimited = true;
+      }
+      const commitsRaw = commitsRes.data;
+      const languagesRaw = languagesRes.data;
 
       const weekdayCounts = weekdayLabels.map((day) => ({ day, commits: 0 }));
       const recentCommits: RecentCommitItem[] = [];
@@ -370,7 +379,7 @@ async function fetchDirectFromGithub(): Promise<GithubAnalyticsPayload> {
           typeof ghRepo?.watchers_count === "number"
             ? ghRepo.watchers_count
             : meta.defaultStars,
-        sizeKb: typeof ghRepo?.size === "number" ? ghRepo.size : meta.defaultSizeKb,
+        sizeKb: typeof ghRepo?.size === "number" ? ghRepo.size : 0,
         primaryLanguage: ghRepo?.language || meta.primaryLanguage,
         defaultBranch: ghRepo?.default_branch || "main",
         pushedAt: ghRepo?.pushed_at || null,
@@ -404,9 +413,10 @@ async function fetchDirectFromGithub(): Promise<GithubAnalyticsPayload> {
       }
     }
   } else {
-    const contribData = await fetchJsonWithTimeout<{
+    const contribRes = await fetchJsonWithStatus<{
       contributions?: Array<{ date: string; count: number }>;
     }>(`https://github-contributions-api.jogruber.de/v4/${GITHUB_OWNER}?y=last`, 5500);
+    const contribData = contribRes.data;
 
     const contribs = contribData?.contributions ?? [];
     const last84 = contribs.slice(-84);
@@ -447,15 +457,18 @@ async function fetchDirectFromGithub(): Promise<GithubAnalyticsPayload> {
         : liveCount > 0
         ? "partial"
         : "fallback",
+    fromCache: false,
+    rateLimited,
     repos: repoResults,
     combinedWeekly,
   };
 }
 
 export function useProjectAnalytics(enabled: boolean) {
-  const [data, setData] = useState<GithubAnalyticsPayload | null>(
-    () => cachedPayload ?? readSessionCache()
-  );
+  const [data, setData] = useState<GithubAnalyticsPayload | null>(() => {
+    const cached = cachedPayload ?? readSessionCache();
+    return cached ? { ...cached, fromCache: true } : null;
+  });
   const [loading, setLoading] = useState<boolean>(
     () => enabled && !(cachedPayload ?? readSessionCache())
   );
@@ -466,7 +479,7 @@ export function useProjectAnalytics(enabled: boolean) {
       const existing = cachedPayload ?? readSessionCache();
       if (existing) {
         cachedPayload = existing;
-        setData(existing);
+        setData({ ...existing, fromCache: true });
         setLoading(false);
         setError(null);
         return;
@@ -484,9 +497,13 @@ export function useProjectAnalytics(enabled: boolean) {
         payload = await fetchDirectFromGithub();
       }
 
-      cachedPayload = payload;
-      writeSessionCache(payload);
-      setData(payload);
+      const freshPayload: GithubAnalyticsPayload = {
+        ...payload,
+        fromCache: false,
+      };
+      cachedPayload = freshPayload;
+      writeSessionCache(freshPayload);
+      setData(freshPayload);
     } catch (err) {
       setError(
         err instanceof Error

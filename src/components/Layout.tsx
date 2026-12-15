@@ -3,8 +3,7 @@ import { motion } from "motion/react";
 import { LetterReveal } from "@/src/components/MotionPrimitives";
 
 /**
- * Wide Swiss editorial container (1120px) with generous breathing room —
- * completely replacing the narrow single-column clone shell.
+ * Wide editorial container (1120px) with balanced horizontal padding.
  */
 export function Container({
   children,

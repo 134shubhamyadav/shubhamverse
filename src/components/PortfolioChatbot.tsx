@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  ArrowDown,
   ArrowUp,
   ArrowUpRight,
   Check,
@@ -23,12 +24,15 @@ import {
   ShubhLogoIcon,
   ShubhTextLogo,
 } from "@/src/components/Icons";
+import { ChatAmbientBackdrop } from "@/src/components/ChatAmbientBackdrop";
 import { usePortfolio } from "@/src/context/PortfolioContext";
 import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
+import { useDialogA11y } from "@/src/hooks/useDialogA11y";
 import {
   getOfflineFallbackReply,
   matchLocalShubhReply,
 } from "@/src/lib/shubhLocalBot";
+import { copyTextSafe } from "@/src/lib/clipboard";
 import type { Project } from "@/src/config/site";
 
 interface ChatMessage {
@@ -59,14 +63,34 @@ interface SpeechRecognitionLike {
   stop: () => void;
 }
 
-const SUGGESTED_QUESTIONS: string[] = [
-  "Who is Shubham?",
-  "What projects has he built?",
-  "Explain RailGrid India.",
-  "What is his tech stack?",
-  "Has he worked on Android development?",
-  "How can I contact him?",
+type PromptTopic = "overview" | "projects" | "recruiter";
+
+const PROMPT_TOPICS: Array<{ id: PromptTopic; label: string }> = [
+  { id: "overview", label: "Overview" },
+  { id: "projects", label: "Projects" },
+  { id: "recruiter", label: "Recruiter" },
 ];
+
+const SUGGESTED_BY_TOPIC: Record<PromptTopic, string[]> = {
+  overview: [
+    "Who is Shubham?",
+    "What projects has he built?",
+    "What is his tech stack?",
+    "How can I contact him?",
+  ],
+  projects: [
+    "Explain RailGrid India.",
+    "How does VoiceKhata work?",
+    "What is BrutalAudit?",
+    "Tell me about NetaLens.",
+  ],
+  recruiter: [
+    "Tell me about his internship experience.",
+    "Has he worked on Android development?",
+    "What is his education and CGPA?",
+    "Where can I download his resume?",
+  ],
+};
 
 /**
  * Renders inline markdown ([label](url), **bold**, `code`, plain URLs & emails)
@@ -96,7 +120,7 @@ function renderInline(line: string, keyPrefix: string): React.ReactNode[] {
           href={mdLink[2]}
           target={isMail ? undefined : "_blank"}
           rel={isMail ? undefined : "noopener noreferrer"}
-          className="underline decoration-[var(--line-strong)] underline-offset-2 text-[var(--fg)] transition-opacity hover:opacity-75"
+          className="underline decoration-[var(--accent)]/50 underline-offset-2 text-[var(--fg)] transition-colors hover:text-[var(--accent)]"
         >
           {mdLink[1]}
         </a>
@@ -128,7 +152,7 @@ function renderInline(line: string, keyPrefix: string): React.ReactNode[] {
           href={cleanUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="underline decoration-[var(--line-strong)] underline-offset-2 text-[var(--fg)] transition-opacity hover:opacity-75"
+          className="underline decoration-[var(--accent)]/50 underline-offset-2 text-[var(--fg)] transition-colors hover:text-[var(--accent)]"
         >
           {cleanUrl.replace(/^https?:\/\//, "")}
         </a>
@@ -139,7 +163,7 @@ function renderInline(line: string, keyPrefix: string): React.ReactNode[] {
         <a
           key={`${keyPrefix}-e-${idx}`}
           href={`mailto:${token}`}
-          className="underline decoration-[var(--line-strong)] underline-offset-2 text-[var(--fg)] transition-opacity hover:opacity-75"
+          className="underline decoration-[var(--accent)]/50 underline-offset-2 text-[var(--fg)] transition-colors hover:text-[var(--accent)]"
         >
           {token}
         </a>
@@ -155,7 +179,13 @@ function renderInline(line: string, keyPrefix: string): React.ReactNode[] {
   return parts;
 }
 
-function FormattedReply({ text }: { text: string }) {
+function FormattedReply({
+  text,
+  isStreaming = false,
+}: {
+  text: string;
+  isStreaming?: boolean;
+}) {
   const lines = text.split("\n");
   const blocks: React.ReactNode[] = [];
   let bulletItems: string[] = [];
@@ -168,7 +198,7 @@ function FormattedReply({ text }: { text: string }) {
       blocks.push(
         <ul
           key={`ul-${keyIdx}`}
-          className="my-1.5 space-y-1.5 pl-4 list-disc marker:text-[var(--soft)]"
+          className="my-1.5 space-y-1.5 pl-4 list-disc marker:text-[var(--accent)]/70"
         >
           {bulletItems.map((item, i) => (
             <li key={`li-${keyIdx}-${i}`} className="leading-[1.65]">
@@ -205,7 +235,7 @@ function FormattedReply({ text }: { text: string }) {
         blocks.push(
           <pre
             key={`code-${i}`}
-            className="my-2 overflow-x-auto rounded-lg border border-[var(--line)] bg-[var(--card)] p-3 font-mono text-[11.5px] leading-relaxed text-[var(--fg)]"
+            className="my-2 overflow-x-auto rounded-lg border border-[var(--line)] bg-[var(--bg)]/85 p-3 font-mono text-[11.5px] leading-relaxed text-[var(--fg)]"
           >
             <code>{codeLines.join("\n")}</code>
           </pre>
@@ -246,7 +276,7 @@ function FormattedReply({ text }: { text: string }) {
       blocks.push(
         <p
           key={`h-${i}`}
-          className="mt-2 font-serif text-[15px] text-[var(--fg)]"
+          className="mt-2 font-display text-[15px] font-semibold text-[var(--fg)]"
         >
           {renderInline(headingMatch[1], `h-${i}`)}
         </p>
@@ -265,7 +295,7 @@ function FormattedReply({ text }: { text: string }) {
     blocks.push(
       <pre
         key="code-tail"
-        className="my-2 overflow-x-auto rounded-lg border border-[var(--line)] bg-[var(--card)] p-3 font-mono text-[11.5px] leading-relaxed text-[var(--fg)]"
+        className="my-2 overflow-x-auto rounded-lg border border-[var(--line)] bg-[var(--bg)]/85 p-3 font-mono text-[11.5px] leading-relaxed text-[var(--fg)]"
       >
         <code>{codeLines.join("\n")}</code>
       </pre>
@@ -274,30 +304,42 @@ function FormattedReply({ text }: { text: string }) {
 
   flushLists(lines.length);
 
-  return <div className="space-y-2">{blocks}</div>;
+  return (
+    <div className="space-y-2">
+      {blocks}
+      {isStreaming && (
+        <motion.span
+          aria-hidden="true"
+          className="inline-block h-3.5 w-[2px] translate-y-[2px] rounded-full bg-[var(--accent)]"
+          animate={{ opacity: [1, 0.15, 1] }}
+          transition={{ duration: 0.75, repeat: Infinity, ease: "easeInOut" }}
+        />
+      )}
+    </div>
+  );
 }
 
 function ShubhThinkingIndicator() {
   return (
-    <div className="inline-flex items-center gap-2 py-1">
+    <div className="inline-flex items-center gap-2.5 py-1">
       <div className="flex items-center gap-[3px]" aria-hidden="true">
-        {[8, 14, 10, 15].map((h, i) => (
+        {[8, 15, 11, 16, 9].map((h, i) => (
           <motion.span
             key={i}
-            className="w-[2px] rounded-full bg-[var(--fg)]/70"
+            className="w-[2.5px] rounded-full bg-[var(--accent)]"
             style={{ height: h }}
-            animate={{ scaleY: [0.35, 1, 0.4] }}
+            animate={{ scaleY: [0.3, 1, 0.35], opacity: [0.45, 1, 0.5] }}
             transition={{
-              duration: 0.95,
+              duration: 0.9,
               repeat: Infinity,
               ease: "easeInOut",
-              delay: i * 0.12,
+              delay: i * 0.1,
             }}
           />
         ))}
       </div>
       <span className="font-mono text-[11px] text-[var(--soft)]">
-        Thinking...
+        Drafting reply...
       </span>
     </div>
   );
@@ -345,18 +387,22 @@ export function PortfolioChatbot({
 }) {
   const { site, navigate } = usePortfolio();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [topic, setTopic] = useState<PromptTopic>("overview");
   const [expanded, setExpanded] = useState(false);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [listening, setListening] = useState(false);
   const [lastPrompt, setLastPrompt] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showScrollDown, setShowScrollDown] = useState(false);
 
+  const dialogRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const lastConsumedRef = useRef<number | null>(null);
+  const isNearBottomRef = useRef(true);
 
   const voiceSupported = useMemo(() => {
     if (typeof window === "undefined") return false;
@@ -364,12 +410,18 @@ export function PortfolioChatbot({
     return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
   }, []);
 
-  // Lock background scrolling when expanded into studio modal
+  // Lock background scrolling and trap focus when expanded into studio modal
   useBodyScrollLock(open && expanded);
+  useDialogA11y(
+    open && expanded,
+    dialogRef,
+    () => setExpanded(false),
+    textareaRef
+  );
 
   useEffect(() => {
     if (open) {
-      window.setTimeout(() => textareaRef.current?.focus(), 80);
+      window.setTimeout(() => textareaRef.current?.focus(), 100);
     } else if (recognitionRef.current) {
       recognitionRef.current.stop();
       setListening(false);
@@ -385,19 +437,29 @@ export function PortfolioChatbot({
   }, [open, queuedPrompt, streaming]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || expanded) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onToggle(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onToggle]);
+  }, [open, expanded, onToggle]);
+
+  const scrollToBottom = (smooth = false) => {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: smooth ? "smooth" : "auto",
+    });
+    isNearBottomRef.current = true;
+    setShowScrollDown(false);
+  };
 
   useEffect(() => {
     if (!open) return;
-    const el = listRef.current;
-    if (el) {
-      el.scrollTop = el.scrollHeight;
+    if (isNearBottomRef.current) {
+      scrollToBottom(!streaming);
     }
   }, [messages, open, streaming]);
 
@@ -415,6 +477,15 @@ export function PortfolioChatbot({
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   }, [input]);
+
+  const handleThreadScroll = () => {
+    const el = listRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 72;
+    isNearBottomRef.current = nearBottom;
+    setShowScrollDown(!nearBottom && messages.length > 0);
+  };
 
   const toggleVoiceInput = () => {
     if (!voiceSupported || streaming) return;
@@ -474,6 +545,8 @@ export function PortfolioChatbot({
       setListening(false);
     }
 
+    isNearBottomRef.current = true;
+    setShowScrollDown(false);
     setLastPrompt(trimmed);
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -650,10 +723,12 @@ export function PortfolioChatbot({
     setStreaming(false);
     setLastPrompt(null);
     setMessages([]);
+    setShowScrollDown(false);
   };
 
   const handleCopy = (id: string, text: string) => {
-    navigator.clipboard.writeText(text).then(() => {
+    void copyTextSafe(text).then((ok) => {
+      if (!ok) return;
       setCopiedId(id);
       window.setTimeout(() => setCopiedId(null), 1400);
     });
@@ -664,43 +739,54 @@ export function PortfolioChatbot({
     navigate("home", anchor);
   };
 
+  const activePrompts = SUGGESTED_BY_TOPIC[topic];
+
   return (
     <>
-      {/* Dimmed backdrop when expanded */}
+      {/* Dimmed backdrop when expanded into studio view */}
       <AnimatePresence>
         {open && expanded && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             onClick={() => setExpanded(false)}
-            className="no-print fixed inset-0 z-40 bg-black/65 backdrop-blur-sm"
+            className="no-print fixed inset-0 z-40 bg-black/55 backdrop-blur-md"
           />
         )}
       </AnimatePresence>
 
-      {/* Clean Assistant Surface — Shubh / Ask Shubham */}
+      {/* Atmospheric Kinetic Assistant Surface: Shubh / Ask Shubham */}
       <AnimatePresence>
         {open && (
           <motion.section
-            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            ref={dialogRef}
+            initial={{ opacity: 0, y: 18, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.98 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            exit={{ opacity: 0, y: 14, scale: 0.97 }}
+            transition={{
+              type: "spring",
+              stiffness: 380,
+              damping: 32,
+              mass: 0.85,
+            }}
             role="dialog"
             aria-modal={expanded}
-            aria-label="Shubh — Ask Shubham AI Portfolio Assistant"
+            aria-label="Shubh: Ask Shubham Portfolio Assistant"
             data-lenis-prevent
             onWheel={(e) => e.stopPropagation()}
-            className={`no-print fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl ${
+            className={`no-print fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-[0_28px_80px_-24px_rgba(16,17,20,0.45)] transition-[width,height,top,right,bottom,left,max-width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
               expanded
-                ? "inset-x-4 top-[5vh] mx-auto h-[min(740px,88vh)] max-w-2xl"
-                : "right-3 bottom-[4.5rem] sm:right-5 sm:bottom-20 h-[min(620px,80vh)] w-[min(420px,calc(100vw-1.5rem))]"
+                ? "inset-x-4 top-[4.5vh] mx-auto h-[min(760px,90vh)] max-w-2xl"
+                : "right-3 bottom-[4.75rem] sm:right-5 sm:bottom-20 h-[min(640px,82vh)] w-[min(436px,calc(100vw-1.5rem))]"
             }`}
           >
-            {/* Single-Row Minimal Header */}
-            <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--card)]/90 px-4 sm:px-5">
+            {/* Animated Kinetic Ambient Backdrop */}
+            <ChatAmbientBackdrop active={streaming} listening={listening} />
+
+            {/* Frosted Single-Row Header */}
+            <header className="relative z-10 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--card)]/78 px-4 backdrop-blur-xl sm:px-5">
               <div className="flex min-w-0 items-center gap-2.5 text-[var(--fg)]">
                 <ShubhTextLogo
                   iconClassName="size-5"
@@ -715,20 +801,22 @@ export function PortfolioChatbot({
                 </span>
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex shrink-0 items-center gap-1">
                 {messages.length > 0 && (
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={{ scale: 0.92 }}
                     onClick={handleReset}
                     title="New conversation"
                     aria-label="New conversation"
                     className="inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
                   >
                     <RotateCcw className="size-3.5" />
-                  </button>
+                  </motion.button>
                 )}
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.92 }}
                   onClick={() => setExpanded((prev) => !prev)}
                   title={expanded ? "Compact view" : "Expand view"}
                   aria-label={expanded ? "Compact view" : "Expand view"}
@@ -739,286 +827,423 @@ export function PortfolioChatbot({
                   ) : (
                     <Maximize2 className="size-3.5" />
                   )}
-                </button>
-                <button
+                </motion.button>
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.92 }}
                   onClick={() => onToggle(false)}
                   aria-label="Close Shubh"
                   className="inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
                 >
                   <X className="size-4" />
-                </button>
+                </motion.button>
               </div>
+
+              {/* Live Streaming Hairline Progress Sweep */}
+              <AnimatePresence>
+                {streaming && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] overflow-hidden"
+                  >
+                    <div className="chat-stream-sweep h-full w-1/2 bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent" />
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </header>
 
-            {/* Scrollable Thread / Clean Empty State */}
-            <div
-              ref={listRef}
-              data-lenis-prevent
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5"
-            >
-              {messages.length === 0 ? (
-                <div className="space-y-6">
-                  {/* Editorial Greeting */}
-                  <div className="pt-1">
-                    <h2 className="font-serif text-[24px] leading-[1.2] tracking-[-0.02em] text-[var(--fg)]">
-                      Ask anything about Shubham.
-                    </h2>
-                    <p className="mt-2 text-[13.5px] leading-relaxed text-[var(--muted)]">
-                      Interactive portfolio guide grounded in verified projects,
-                      internships, stack, and education.
-                    </p>
-                  </div>
+            {/* Scrollable Thread / Editorial Welcome Stage */}
+            <div className="relative z-10 min-h-0 flex-1">
+              <div
+                ref={listRef}
+                onScroll={handleThreadScroll}
+                data-lenis-prevent
+                className="h-full overflow-y-auto overscroll-contain px-4 py-5 sm:px-5"
+              >
+                {messages.length === 0 ? (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-5"
+                  >
+                    {/* Editorial Greeting */}
+                    <div className="pt-1">
+                      <p className="font-mono text-[11px] text-[var(--accent)]">
+                        Portfolio Guide · Mumbai, IN
+                      </p>
+                      <h2 className="mt-1.5 font-display text-[24px] font-semibold leading-[1.18] tracking-[-0.025em] text-[var(--fg)] text-balance">
+                        Ask anything about Shubham.
+                      </h2>
+                      <p className="mt-2 text-[13.5px] leading-relaxed text-[var(--muted)]">
+                        Grounded in verified shipped projects, engineering
+                        internships, architecture decisions, and education.
+                      </p>
+                    </div>
 
-                  {/* Clean Recruiter Suggested Prompts List */}
-                  <div className="overflow-hidden rounded-xl border border-[var(--line)] divide-y divide-[var(--line)] bg-[var(--card)]/50">
-                    {SUGGESTED_QUESTIONS.map((question) => (
-                      <button
-                        key={question}
-                        type="button"
-                        onClick={() => void sendMessage(question)}
-                        className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[13px] text-[var(--fg)]/90 transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
-                      >
-                        <span>{question}</span>
-                        <ChevronRight className="size-3.5 shrink-0 text-[var(--soft)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--fg)]" />
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Clean Quick Actions: Resume & Contact */}
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {onOpenResume && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onToggle(false);
-                          onOpenResume();
-                        }}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--card)] px-3.5 py-2.5 font-mono text-[11.5px] text-[var(--fg)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--hover)] cursor-pointer"
-                      >
-                        <FileText className="size-3.5 text-[var(--muted)]" />
-                        <span>Resume · Soon</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleJumpToSection("contact")}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--card)] px-3.5 py-2.5 font-mono text-[11.5px] text-[var(--fg)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--hover)] cursor-pointer"
+                    {/* Interactive Topic Filter Bar with Sliding Indicator */}
+                    <div
+                      role="tablist"
+                      aria-label="Suggested question topics"
+                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--card)]/75 p-1 backdrop-blur-md"
                     >
-                      <Mail className="size-3.5 text-[var(--muted)]" />
-                      <span>Contact</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-6">
-                  {messages.map((msg, idx) => {
-                    const isUser = msg.role === "user";
-                    const isLatestModel =
-                      !isUser && idx === messages.length - 1;
-
-                    if (isUser) {
-                      return (
-                        <div key={msg.id} className="flex justify-end">
-                          <div className="max-w-[84%] rounded-2xl rounded-br-md bg-[var(--accent)] px-4 py-2.5 text-[13.5px] leading-relaxed text-[var(--accent-fg)] shadow-sm">
-                            {msg.text}
-                          </div>
-                        </div>
-                      );
-                    }
-
-                    const showAttachments =
-                      !msg.error &&
-                      Boolean(msg.text.trim()) &&
-                      !(streaming && isLatestModel);
-
-                    const mentionedProjects = showAttachments
-                      ? detectReferencedProjects(msg.text, site.projects)
-                      : [];
-                    const smartActions = showAttachments
-                      ? getSmartActions(msg.text)
-                      : { showResume: false, showContact: false };
-
-                    return (
-                      <div key={msg.id} className="flex items-start gap-3">
-                        <span className="mt-0.5 shrink-0 text-[var(--fg)]">
-                          <ShubhLogoIcon className="size-6" />
-                        </span>
-
-                        <div className="min-w-0 flex-1 space-y-3">
-                          <div
-                            className={`text-[13.5px] ${
-                              msg.error
-                                ? "rounded-xl border border-[var(--line-strong)] bg-[var(--chip)] px-3.5 py-2.5 text-[var(--muted)]"
-                                : "text-[var(--muted)]"
+                      {PROMPT_TOPICS.map((tab) => {
+                        const isActive = topic === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            onClick={() => setTopic(tab.id)}
+                            className={`relative rounded-lg px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                              isActive
+                                ? "text-[var(--fg)]"
+                                : "text-[var(--muted)] hover:text-[var(--fg)]"
                             }`}
                           >
-                            {msg.text ? (
-                              <FormattedReply text={msg.text} />
-                            ) : (
-                              <ShubhThinkingIndicator />
+                            {isActive && (
+                              <motion.span
+                                layoutId="shubh-chat-topic-pill"
+                                transition={{
+                                  type: "spring",
+                                  stiffness: 420,
+                                  damping: 32,
+                                }}
+                                className="absolute inset-0 rounded-lg border border-[var(--line-strong)] bg-[var(--bg)] shadow-xs"
+                              />
+                            )}
+                            <span className="relative z-10">{tab.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Frosted Prompt List with Subtle Stagger */}
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={topic}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                        className="overflow-hidden rounded-xl border border-[var(--line)] divide-y divide-[var(--line)] bg-[var(--card)]/74 backdrop-blur-md"
+                      >
+                        {activePrompts.map((question, idx) => (
+                          <button
+                            key={question}
+                            type="button"
+                            onClick={() => void sendMessage(question)}
+                            className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[13px] text-[var(--fg)]/92 transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
+                          >
+                            <span className="flex min-w-0 items-baseline gap-3">
+                              <span className="font-mono text-[10.5px] text-[var(--soft)] transition-colors group-hover:text-[var(--accent)]">
+                                0{idx + 1}
+                              </span>
+                              <span className="truncate">{question}</span>
+                            </span>
+                            <ChevronRight className="size-3.5 shrink-0 text-[var(--soft)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]" />
+                          </button>
+                        ))}
+                      </motion.div>
+                    </AnimatePresence>
+
+                    {/* Clean Direct Actions: Resume PDF & Contact */}
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {onOpenResume && (
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.98 }}
+                          onClick={() => {
+                            onToggle(false);
+                            onOpenResume();
+                          }}
+                          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--card)]/78 px-3.5 py-2.5 font-mono text-[11.5px] text-[var(--fg)] backdrop-blur-md transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--card)] cursor-pointer"
+                        >
+                          <FileText className="size-3.5 text-[var(--accent)]" />
+                          <span>Resume PDF</span>
+                        </motion.button>
+                      )}
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => handleJumpToSection("contact")}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--card)]/78 px-3.5 py-2.5 font-mono text-[11.5px] text-[var(--fg)] backdrop-blur-md transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--card)] cursor-pointer"
+                      >
+                        <Mail className="size-3.5 text-[var(--muted)]" />
+                        <span>Contact</span>
+                      </motion.button>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <div className="space-y-5">
+                    {messages.map((msg, idx) => {
+                      const isUser = msg.role === "user";
+                      const isLatestModel =
+                        !isUser && idx === messages.length - 1;
+                      const isCurrentlyStreaming = streaming && isLatestModel;
+
+                      if (isUser) {
+                        return (
+                          <motion.div
+                            key={msg.id}
+                            initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            transition={{
+                              duration: 0.2,
+                              ease: [0.16, 1, 0.3, 1],
+                            }}
+                            className="flex justify-end"
+                          >
+                            <div className="max-w-[84%] rounded-2xl rounded-br-md bg-[var(--accent)] px-4 py-2.5 text-[13.5px] leading-relaxed text-[var(--accent-fg)] shadow-[0_8px_24px_-10px_var(--accent-glow)]">
+                              {msg.text}
+                            </div>
+                          </motion.div>
+                        );
+                      }
+
+                      const showAttachments =
+                        !msg.error &&
+                        Boolean(msg.text.trim()) &&
+                        !isCurrentlyStreaming;
+
+                      const mentionedProjects = showAttachments
+                        ? detectReferencedProjects(msg.text, site.projects)
+                        : [];
+                      const smartActions = showAttachments
+                        ? getSmartActions(msg.text)
+                        : { showResume: false, showContact: false };
+
+                      return (
+                        <motion.div
+                          key={msg.id}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{
+                            duration: 0.22,
+                            ease: [0.16, 1, 0.3, 1],
+                          }}
+                          className="flex items-start gap-2.5"
+                        >
+                          <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--card)]/85 text-[var(--fg)] backdrop-blur-md">
+                            <ShubhLogoIcon className="size-4.5" />
+                          </span>
+
+                          <div className="min-w-0 flex-1 space-y-2.5">
+                            <div
+                              className={`rounded-2xl rounded-tl-md border px-4 py-3 text-[13.5px] backdrop-blur-md transition-colors ${
+                                msg.error
+                                  ? "border-[var(--line-strong)] bg-[var(--chip)]/90 text-[var(--muted)]"
+                                  : "border-[var(--line)] bg-[var(--card)]/82 text-[var(--muted)]"
+                              }`}
+                            >
+                              {msg.text ? (
+                                <FormattedReply
+                                  text={msg.text}
+                                  isStreaming={isCurrentlyStreaming}
+                                />
+                              ) : (
+                                <ShubhThinkingIndicator />
+                              )}
+                            </div>
+
+                            {/* Project-Aware Inline Cards */}
+                            {mentionedProjects.length > 0 && (
+                              <motion.div
+                                initial={{ opacity: 0, y: 6 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{
+                                  duration: 0.2,
+                                  ease: [0.16, 1, 0.3, 1],
+                                }}
+                                className="space-y-2 pt-0.5"
+                              >
+                                {mentionedProjects.map((project) => (
+                                  <div
+                                    key={project.id}
+                                    className="rounded-xl border border-[var(--line)] bg-[var(--card)]/86 p-3.5 backdrop-blur-md transition-all duration-150 hover:-translate-y-[1px] hover:border-[var(--line-strong)]"
+                                  >
+                                    <div className="flex items-baseline justify-between gap-2">
+                                      <p className="font-display text-[15px] font-semibold text-[var(--fg)]">
+                                        {project.title}
+                                      </p>
+                                      <span className="font-mono text-[10px] text-[var(--soft)]">
+                                        {project.status === "In Development"
+                                          ? "Developing Phase"
+                                          : project.status}
+                                      </span>
+                                    </div>
+                                    <p className="mt-1 line-clamp-1 text-[12px] text-[var(--muted)]">
+                                      {project.subtitle}
+                                    </p>
+                                    <div className="mt-2.5 flex flex-wrap items-center gap-3 font-mono text-[10.5px]">
+                                      {project.links.live && (
+                                        <a
+                                          href={project.links.live}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 text-[var(--accent)] underline decoration-[var(--accent)]/40 underline-offset-4 transition-opacity hover:opacity-80"
+                                        >
+                                          <span>Live Demo</span>
+                                          <ArrowUpRight className="size-3" />
+                                        </a>
+                                      )}
+                                      {project.links.source && (
+                                        <a
+                                          href={project.links.source}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 text-[var(--muted)] transition-colors hover:text-[var(--fg)]"
+                                        >
+                                          <GitHubIcon className="size-3" />
+                                          <span>GitHub</span>
+                                        </a>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleJumpToSection("projects")
+                                        }
+                                        className="ml-auto text-[var(--soft)] transition-colors hover:text-[var(--fg)] cursor-pointer"
+                                      >
+                                        View in Portfolio
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </motion.div>
+                            )}
+
+                            {/* Smart Resume / Contact Utility Actions */}
+                            {(smartActions.showResume ||
+                              smartActions.showContact) && (
+                              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                {smartActions.showResume && onOpenResume && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onToggle(false);
+                                      onOpenResume();
+                                    }}
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)]/85 px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg)] backdrop-blur-md transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--card)] cursor-pointer"
+                                  >
+                                    <FileText className="size-3 text-[var(--accent)]" />
+                                    <span>Resume PDF</span>
+                                  </button>
+                                )}
+                                {smartActions.showContact && (
+                                  <>
+                                    <a
+                                      href={`mailto:${site.email}`}
+                                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)]/85 px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg)] backdrop-blur-md transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--card)]"
+                                    >
+                                      <Mail className="size-3 text-[var(--muted)]" />
+                                      <span>Email Shubham</span>
+                                    </a>
+                                    <a
+                                      href={site.socials.linkedin}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)]/85 px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg)] backdrop-blur-md transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--card)]"
+                                    >
+                                      <LinkedInIcon className="size-3 text-[var(--muted)]" />
+                                      <span>LinkedIn</span>
+                                    </a>
+                                  </>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Subtle Message Actions */}
+                            {!streaming && (msg.text || msg.error) && (
+                              <div className="flex items-center gap-3 px-1 font-mono text-[10.5px] text-[var(--soft)]">
+                                {msg.error && lastPrompt && (
+                                  <button
+                                    type="button"
+                                    onClick={handleRegenerate}
+                                    className="inline-flex items-center gap-1 text-[var(--fg)] transition-opacity hover:opacity-75 cursor-pointer"
+                                  >
+                                    <RefreshCw className="size-3" />
+                                    <span>Retry</span>
+                                  </button>
+                                )}
+
+                                {!msg.error && msg.text && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopy(msg.id, msg.text)}
+                                    className="inline-flex items-center gap-1 transition-colors hover:text-[var(--fg)] cursor-pointer"
+                                  >
+                                    {copiedId === msg.id ? (
+                                      <>
+                                        <Check className="size-3 text-[var(--accent)]" />
+                                        <span className="text-[var(--fg)]">
+                                          Copied
+                                        </span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="size-3" />
+                                        <span>Copy</span>
+                                      </>
+                                    )}
+                                  </button>
+                                )}
+
+                                {!msg.error && isLatestModel && lastPrompt && (
+                                  <button
+                                    type="button"
+                                    onClick={handleRegenerate}
+                                    className="inline-flex items-center gap-1 transition-colors hover:text-[var(--fg)] cursor-pointer"
+                                  >
+                                    <RefreshCw className="size-3" />
+                                    <span>Regenerate</span>
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </div>
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
 
-                          {/* Project-Aware Inline Cards */}
-                          {mentionedProjects.length > 0 && (
-                            <div className="space-y-2 pt-0.5">
-                              {mentionedProjects.map((project) => (
-                                <div
-                                  key={project.id}
-                                  className="rounded-xl border border-[var(--line)] bg-[var(--card)] p-3.5 transition-colors hover:border-[var(--line-strong)]"
-                                >
-                                  <div className="flex items-baseline justify-between gap-2">
-                                    <p className="font-serif text-[15px] text-[var(--fg)]">
-                                      {project.title}
-                                    </p>
-                                    <span className="font-mono text-[10px] text-[var(--soft)]">
-                                      {project.status === "In Development"
-                                        ? "Developing Phase"
-                                        : project.status}
-                                    </span>
-                                  </div>
-                                  <p className="mt-1 line-clamp-1 text-[12px] text-[var(--muted)]">
-                                    {project.subtitle}
-                                  </p>
-                                  <div className="mt-2.5 flex flex-wrap items-center gap-3 font-mono text-[10.5px]">
-                                    {project.links.live && (
-                                      <a
-                                        href={project.links.live}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 hover:opacity-75"
-                                      >
-                                        <span>Live Demo</span>
-                                        <ArrowUpRight className="size-3" />
-                                      </a>
-                                    )}
-                                    {project.links.source && (
-                                      <a
-                                        href={project.links.source}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-[var(--muted)] transition-colors hover:text-[var(--fg)]"
-                                      >
-                                        <GitHubIcon className="size-3" />
-                                        <span>GitHub</span>
-                                      </a>
-                                    )}
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleJumpToSection("projects")
-                                      }
-                                      className="ml-auto text-[var(--soft)] transition-colors hover:text-[var(--fg)] cursor-pointer"
-                                    >
-                                      View in Portfolio
-                                    </button>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* Smart Resume / Contact Utility Actions */}
-                          {(smartActions.showResume ||
-                            smartActions.showContact) && (
-                            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                              {smartActions.showResume && onOpenResume && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onToggle(false);
-                                    onOpenResume();
-                                  }}
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--hover)] cursor-pointer"
-                                >
-                                  <FileText className="size-3 text-[var(--muted)]" />
-                                  <span>Resume · Soon</span>
-                                </button>
-                              )}
-                              {smartActions.showContact && (
-                                <>
-                                  <a
-                                    href={`mailto:${site.email}`}
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--hover)]"
-                                  >
-                                    <Mail className="size-3 text-[var(--muted)]" />
-                                    <span>Email Shubham</span>
-                                  </a>
-                                  <a
-                                    href={site.socials.linkedin}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--hover)]"
-                                  >
-                                    <LinkedInIcon className="size-3 text-[var(--muted)]" />
-                                    <span>LinkedIn</span>
-                                  </a>
-                                </>
-                              )}
-                            </div>
-                          )}
-
-                          {/* Subtle Message Actions */}
-                          {!streaming && (msg.text || msg.error) && (
-                            <div className="flex items-center gap-3 font-mono text-[10.5px] text-[var(--soft)]">
-                              {msg.error && lastPrompt && (
-                                <button
-                                  type="button"
-                                  onClick={handleRegenerate}
-                                  className="inline-flex items-center gap-1 text-[var(--fg)] hover:opacity-75 cursor-pointer"
-                                >
-                                  <RefreshCw className="size-3" />
-                                  <span>Retry</span>
-                                </button>
-                              )}
-
-                              {!msg.error && msg.text && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleCopy(msg.id, msg.text)}
-                                  className="inline-flex items-center gap-1 transition-colors hover:text-[var(--fg)] cursor-pointer"
-                                >
-                                  {copiedId === msg.id ? (
-                                    <>
-                                      <Check className="size-3" />
-                                      <span>Copied</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="size-3" />
-                                      <span>Copy</span>
-                                    </>
-                                  )}
-                                </button>
-                              )}
-
-                              {!msg.error && isLatestModel && lastPrompt && (
-                                <button
-                                  type="button"
-                                  onClick={handleRegenerate}
-                                  className="inline-flex items-center gap-1 transition-colors hover:text-[var(--fg)] cursor-pointer"
-                                >
-                                  <RefreshCw className="size-3" />
-                                  <span>Regenerate</span>
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              {/* Floating Scroll-to-Latest Affordance */}
+              <AnimatePresence>
+                {showScrollDown && (
+                  <motion.button
+                    type="button"
+                    initial={{ opacity: 0, y: 8, scale: 0.92 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.92 }}
+                    transition={{ duration: 0.16 }}
+                    onClick={() => scrollToBottom(true)}
+                    aria-label="Scroll to latest message"
+                    className="absolute right-4 bottom-3 z-20 inline-flex size-8 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--card)]/92 text-[var(--fg)] shadow-md backdrop-blur-md transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                  >
+                    <ArrowDown className="size-3.5" />
+                  </motion.button>
+                )}
+              </AnimatePresence>
             </div>
 
-            {/* Clean Composer with Optional Voice Dictation */}
+            {/* Elevated Frosted Glass Composer */}
             <form
               onSubmit={handleSubmit}
-              className="shrink-0 border-t border-[var(--line)] bg-[var(--card)]/70 p-3 sm:p-3.5"
+              className="relative z-10 shrink-0 border-t border-[var(--line)] bg-[var(--card)]/80 px-3 pt-3 pb-2.5 backdrop-blur-xl sm:px-3.5"
             >
-              <div className="flex items-end gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2 transition-colors focus-within:border-[var(--line-strong)]">
+              <div
+                className={`flex items-end gap-2 rounded-xl border bg-[var(--bg)]/90 px-3 py-2 transition-all duration-200 ${
+                  listening
+                    ? "border-[var(--accent)] ring-2 ring-[var(--accent-soft)]"
+                    : "border-[var(--line)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)]"
+                }`}
+              >
                 <textarea
                   ref={textareaRef}
                   rows={1}
@@ -1035,8 +1260,9 @@ export function PortfolioChatbot({
                 />
 
                 {voiceSupported && !streaming && (
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={{ scale: 0.92 }}
                     onClick={toggleVoiceInput}
                     aria-label={
                       listening ? "Stop voice input" : "Start voice input"
@@ -1044,7 +1270,7 @@ export function PortfolioChatbot({
                     title={listening ? "Stop voice input" : "Voice input"}
                     className={`inline-flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
                       listening
-                        ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--bg)]"
+                        ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
                         : "border-transparent text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
                     }`}
                   >
@@ -1053,28 +1279,48 @@ export function PortfolioChatbot({
                     ) : (
                       <Mic className="size-3.5" />
                     )}
-                  </button>
+                  </motion.button>
                 )}
 
-                {streaming ? (
-                  <button
-                    type="button"
-                    onClick={handleStop}
-                    aria-label="Stop generating"
-                    title="Stop generating"
-                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-[var(--line-strong)] bg-[var(--chip)] text-[var(--fg)] transition-colors hover:bg-[var(--fg)] hover:text-[var(--bg)] cursor-pointer"
-                  >
-                    <Square className="size-3 fill-current" />
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    disabled={!input.trim()}
-                    aria-label="Send message to Shubh"
-                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] transition-all hover:brightness-110 disabled:opacity-25 cursor-pointer"
-                  >
-                    <ArrowUp className="size-4" />
-                  </button>
+                <AnimatePresence mode="wait" initial={false}>
+                  {streaming ? (
+                    <motion.button
+                      key="stop-btn"
+                      type="button"
+                      initial={{ opacity: 0, scale: 0.85 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.85 }}
+                      transition={{ duration: 0.14 }}
+                      whileTap={{ scale: 0.92 }}
+                      onClick={handleStop}
+                      aria-label="Stop generating"
+                      title="Stop generating"
+                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-[var(--line-strong)] bg-[var(--chip)] text-[var(--fg)] transition-colors hover:bg-[var(--fg)] hover:text-[var(--bg)] cursor-pointer"
+                    >
+                      <Square className="size-3 fill-current" />
+                    </motion.button>
+                  ) : (
+                    <motion.button
+                      key="send-btn"
+                      type="submit"
+                      initial={{ opacity: 0, scale: 0.85 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.85 }}
+                      transition={{ duration: 0.14 }}
+                      whileTap={{ scale: 0.92 }}
+                      disabled={!input.trim()}
+                      aria-label="Send message to Shubh"
+                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm transition-all hover:brightness-110 disabled:opacity-25 cursor-pointer"
+                    >
+                      <ArrowUp className="size-4" />
+                    </motion.button>
+                  )}
+                </AnimatePresence>
+              </div>
+              <div className="mt-1.5 flex items-center justify-between px-1 font-mono text-[10px] text-[var(--soft)]">
+                <span>Enter to send · Shift+Enter newline</span>
+                {listening && (
+                  <span className="text-[var(--accent)]">Listening...</span>
                 )}
               </div>
             </form>
@@ -1082,27 +1328,54 @@ export function PortfolioChatbot({
         )}
       </AnimatePresence>
 
-      {/* Clean Floating Shubh Text-Logo Launcher */}
+      {/* Tactile Floating Shubh Text-Logo Launcher */}
       <div className="no-print fixed right-3 bottom-3 sm:right-5 sm:bottom-5 z-50">
-        <button
+        <motion.button
           type="button"
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.96 }}
+          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           onClick={() => onToggle()}
           aria-expanded={open}
-          aria-label={open ? "Close Shubh" : "Open Shubh — Ask Shubham"}
-          className="group inline-flex h-11 items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--fg)] px-3.5 sm:px-4 text-[var(--bg)] shadow-xl transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
+          aria-label={open ? "Close Shubh" : "Open Shubh: Ask Shubham"}
+          className="group relative inline-flex h-11 items-center gap-2 overflow-hidden rounded-full border border-[var(--line-strong)] bg-[var(--fg)] px-3.5 sm:px-4 text-[var(--bg)] shadow-[0_14px_34px_-12px_rgba(16,17,20,0.55)] cursor-pointer"
         >
-          {open ? (
-            <>
-              <X className="size-3.5" />
-              <span className="font-mono text-[11.5px] font-medium">Close</span>
-            </>
-          ) : (
-            <ShubhTextLogo
-              iconClassName="size-5"
-              textClassName="text-[15px] sm:text-[15.5px]"
-            />
-          )}
-        </button>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[var(--accent)]/25 via-transparent to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+          />
+          <AnimatePresence mode="wait" initial={false}>
+            {open ? (
+              <motion.span
+                key="close"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.14 }}
+                className="relative z-10 inline-flex items-center gap-2"
+              >
+                <X className="size-3.5" />
+                <span className="font-mono text-[11.5px] font-medium">
+                  Close
+                </span>
+              </motion.span>
+            ) : (
+              <motion.span
+                key="open"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.14 }}
+                className="relative z-10 inline-flex items-center"
+              >
+                <ShubhTextLogo
+                  iconClassName="size-5"
+                  textClassName="text-[15px] sm:text-[15.5px]"
+                />
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </motion.button>
       </div>
     </>
   );

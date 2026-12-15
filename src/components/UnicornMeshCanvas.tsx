@@ -18,22 +18,27 @@ export function UnicornMeshCanvas({ className = "" }: { className?: string }) {
 
     const isDark = theme === "dark";
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isNarrowViewport = window.matchMedia("(max-width: 639px)").matches;
 
     let width = 0;
     let height = 0;
     let rafId = 0;
     let visible = true;
+    let tabVisible = !document.hidden;
 
     const pointer = { x: 0.65, y: 0.35, tx: 0.65, ty: 0.35 };
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (reducedMotion || isNarrowViewport) {
+        drawFrame(1200);
+      }
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -43,19 +48,41 @@ export function UnicornMeshCanvas({ className = "" }: { className?: string }) {
       pointer.ty = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
     };
 
+    const startLoop = () => {
+      if (reducedMotion || isNarrowViewport || rafId || !visible || !tabVisible) return;
+      const loop = (now: number) => {
+        if (!visible || !tabVisible) {
+          rafId = 0;
+          return;
+        }
+        drawFrame(now);
+        rafId = window.requestAnimationFrame(loop);
+      };
+      rafId = window.requestAnimationFrame(loop);
+    };
+
+    const stopLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      tabVisible = !document.hidden;
+      if (tabVisible && visible) startLoop();
+      else stopLoop();
+    };
+
     const io = new IntersectionObserver(
       (entries) => {
         visible = entries[0]?.isIntersecting ?? true;
+        if (visible && tabVisible) startLoop();
+        else stopLoop();
       },
       { threshold: 0.02 }
     );
     io.observe(canvas);
-
-    const ro = new ResizeObserver(resize);
-    ro.observe(canvas);
-    resize();
-
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
 
     const drawFrame = (timeMs: number) => {
       const t = timeMs * 0.00045;
@@ -119,23 +146,22 @@ export function UnicornMeshCanvas({ className = "" }: { className?: string }) {
       ctx.restore();
     };
 
-    if (reducedMotion) {
-      drawFrame(1200);
-    } else {
-      const loop = (now: number) => {
-        if (visible) {
-          drawFrame(now);
-        }
-        rafId = window.requestAnimationFrame(loop);
-      };
-      rafId = window.requestAnimationFrame(loop);
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
+    resize();
+
+    if (!reducedMotion && !isNarrowViewport) {
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      startLoop();
     }
 
     return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
+      stopLoop();
       io.disconnect();
       ro.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [theme]);
 

@@ -59,7 +59,7 @@ export function Quotes() {
         />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Featured Personal Statement — Shubham Yadav */}
+          {/* Featured Personal Statement: Shubham Yadav */}
           {personalQuote && (
             <BlurReveal className="lg:col-span-7">
               <SpotlightCard className="surface-elevated relative flex h-full flex-col justify-between rounded-2xl border border-[var(--line-strong)] bg-[var(--card)] p-7 sm:p-9">

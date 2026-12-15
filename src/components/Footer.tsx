@@ -72,8 +72,7 @@ export function Footer() {
               {localTime ? ` · ${localTime} IST` : ""}
             </p>
             <p className="mt-1.5 font-mono text-[10.5px] text-[var(--soft)]">
-              © {new Date().getFullYear()} {site.name} · Built with Motion, Lenis,
-              React Flow, TanStack Table, Recharts &amp; ECharts
+              © {new Date().getFullYear()} {site.name} · Designed &amp; built in Mumbai
             </p>
           </div>
 

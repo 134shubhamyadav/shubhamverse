@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Background,
@@ -18,6 +19,7 @@ import { ArrowUpRight, Layers, X } from "lucide-react";
 import type { Project } from "@/src/config/site";
 import { usePortfolio } from "@/src/context/PortfolioContext";
 import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
+import { useDialogA11y } from "@/src/hooks/useDialogA11y";
 
 interface ArchNodeData extends Record<string, unknown> {
   layer: string;
@@ -373,7 +375,7 @@ const BLUEPRINTS: Record<string, ArchitectureBlueprint> = {
           label: "Zero-Fabrication Validator",
           tech: "TypeScript · Strict Nullability",
           detail:
-            "Enforces VerifiedFact schemas and SourceRegistry references — any unverified or missing statutory field explicitly remains null rather than guessed.",
+            "Enforces VerifiedFact schemas and SourceRegistry references; any unverified or missing statutory field explicitly remains null rather than guessed.",
           highlight: true,
         },
       },
@@ -600,8 +602,10 @@ export function ArchitectureFlowModal({
 }) {
   const { theme } = usePortfolio();
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useBodyScrollLock(Boolean(project));
+  useDialogA11y(Boolean(project), dialogRef, onClose);
 
   const blueprint = useMemo(() => {
     if (!project) return null;
@@ -617,15 +621,6 @@ export function ArchitectureFlowModal({
     setSelectedNodeId(highlighted?.id ?? blueprint.nodes[0]?.id ?? null);
   }, [blueprint]);
 
-  useEffect(() => {
-    if (!project) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [project, onClose]);
-
   const activeNode = useMemo(() => {
     if (!blueprint) return null;
     return (
@@ -635,7 +630,9 @@ export function ArchitectureFlowModal({
     );
   }, [blueprint, selectedNodeId]);
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <AnimatePresence>
       {project && blueprint && (
         <motion.div
@@ -645,9 +642,11 @@ export function ArchitectureFlowModal({
           transition={{ duration: 0.16 }}
           onClick={onClose}
           data-lenis-prevent
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-6 backdrop-blur-sm overscroll-none"
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 p-3 sm:p-6 backdrop-blur-sm overscroll-none"
         >
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             initial={{ opacity: 0, scale: 0.97, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 10 }}
@@ -656,7 +655,7 @@ export function ArchitectureFlowModal({
             role="dialog"
             aria-modal="true"
             aria-label={`${project.title} interactive system architecture`}
-            className="flex h-[min(700px,88vh)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl"
+            className="flex h-[min(700px,88vh)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl focus:outline-none"
           >
             {/* Modal Header */}
             <div className="flex items-start justify-between gap-4 border-b border-[var(--line)] bg-[var(--card)] px-5 py-4">
@@ -800,6 +799,7 @@ export function ArchitectureFlowModal({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

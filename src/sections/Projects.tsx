@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
   createColumnHelper,
@@ -24,6 +25,7 @@ import {
   Star,
   Table2,
   X,
+  ZoomIn,
 } from "lucide-react";
 import { Container, CornerMarks, SectionHeading } from "@/src/components/Layout";
 import {
@@ -34,16 +36,27 @@ import {
   RailGridGraphic,
   VoiceKhataGraphic,
 } from "@/src/components/EditorialGraphics";
-import { ArchitectureFlowModal } from "@/src/components/ArchitectureFlowModal";
-import { ProjectAnalyticsModal } from "@/src/components/ProjectAnalyticsModal";
 import { ProjectCaseStudySheet } from "@/src/components/ProjectCaseStudySheet";
 import {
   BlurReveal,
   SpotlightCard,
   TiltPreview,
 } from "@/src/components/MotionPrimitives";
+
+const ArchitectureFlowModal = lazy(() =>
+  import("@/src/components/ArchitectureFlowModal").then((m) => ({
+    default: m.ArchitectureFlowModal,
+  }))
+);
+
+const ProjectAnalyticsModal = lazy(() =>
+  import("@/src/components/ProjectAnalyticsModal").then((m) => ({
+    default: m.ProjectAnalyticsModal,
+  }))
+);
 import { usePortfolio } from "@/src/context/PortfolioContext";
 import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
+import { useDialogA11y } from "@/src/hooks/useDialogA11y";
 import type { Project } from "@/src/config/site";
 
 type FilterTab = "All" | "Full Stack" | "Mobile" | "AI/ML";
@@ -338,8 +351,25 @@ export function Projects({
     projectId: string | null;
   }>({ open: false, projectId: null });
   const [caseStudyProject, setCaseStudyProject] = useState<Project | null>(null);
+  const lightboxRef = useRef<HTMLDivElement>(null);
+  const lightboxCloseBtnRef = useRef<HTMLButtonElement>(null);
 
   useBodyScrollLock(Boolean(lightboxProject));
+  useDialogA11y(
+    Boolean(lightboxProject),
+    lightboxRef,
+    () => setLightboxProject(null),
+    lightboxCloseBtnRef
+  );
+
+  useEffect(() => {
+    if (!lightboxProject) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxProject(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxProject]);
 
   const tabCounts = useMemo(() => {
     const counts: Record<FilterTab, number> = {
@@ -580,16 +610,42 @@ export function Projects({
                               type="button"
                               onClick={() => setLightboxProject(project)}
                               aria-label={`Inspect ${project.title} preview`}
-                              className="group/img relative block aspect-[16/10] w-full overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--bg)] cursor-zoom-in"
+                              className={`group/img relative block aspect-[16/10] w-full overflow-hidden rounded-lg border border-[var(--line)] cursor-zoom-in ${
+                                project.imageOrientation === "portrait"
+                                  ? "bg-gradient-to-br from-[#eef4ff] via-[#f8fafc] to-[#e6f0ff] dark:from-[#161b26] dark:via-[#12151d] dark:to-[#1a2232]"
+                                  : "bg-[var(--bg)]"
+                              }`}
                             >
-                              <img
-                                src={project.image}
-                                alt={`${project.title} monochrome editorial preview`}
-                                loading="lazy"
-                                className="h-full w-full object-cover grayscale-[38%] contrast-[1.03] transition-all duration-500 ease-out group-hover:grayscale-0 group-hover:scale-[1.03]"
-                              />
-                              <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded border border-[var(--line-strong)] bg-[var(--bg)]/88 px-2 py-0.5 font-mono text-[10px] text-[var(--fg)] opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover/img:opacity-100">
-                                Inspect
+                              {project.imageOrientation === "portrait" ? (
+                                <div className="flex h-full w-full items-center justify-center p-2.5 sm:p-3">
+                                  <div className="h-full overflow-hidden rounded-[14px] border border-black/10 bg-white shadow-lg transition-transform duration-500 ease-out group-hover/img:scale-[1.03] dark:border-white/15">
+                                    <img
+                                      src={project.image}
+                                      alt={`${project.title} mobile app preview`}
+                                      loading="lazy"
+                                      className="h-full w-auto object-contain"
+                                    />
+                                  </div>
+                                </div>
+                              ) : (
+                                <img
+                                  src={project.image}
+                                  alt={`${project.title} live interface preview`}
+                                  loading="lazy"
+                                  className={`h-full w-full object-cover ${
+                                    project.id === "railgrid-india"
+                                      ? "object-top"
+                                      : "object-center"
+                                  } ${
+                                    project.imageOrientation === "landscape"
+                                      ? "transition-transform duration-500 ease-out group-hover/img:scale-[1.03]"
+                                      : "grayscale-[32%] contrast-[1.03] transition-all duration-500 ease-out group-hover/img:grayscale-0 group-hover/img:scale-[1.03]"
+                                  }`}
+                                />
+                              )}
+                              <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded border border-[var(--line-strong)] bg-[var(--bg)]/90 px-2 py-0.5 font-mono text-[10px] text-[var(--fg)] shadow-sm backdrop-blur-sm transition-opacity duration-200 sm:opacity-85 sm:group-hover/img:opacity-100">
+                                <ZoomIn className="size-2.5" />
+                                <span>Inspect</span>
                               </span>
                             </button>
                           </TiltPreview>
@@ -815,78 +871,125 @@ export function Projects({
         )}
       </Container>
 
-      {/* Interactive React Flow Architecture Explorer Modal */}
-      <ArchitectureFlowModal
-        project={flowProject}
-        projects={site.projects}
-        onSelectProject={(next) => setFlowProject(next)}
-        onClose={() => setFlowProject(null)}
-      />
+      {/* Interactive React Flow Architecture Explorer Modal (lazy-loaded on demand) */}
+      {flowProject && (
+        <Suspense fallback={null}>
+          <ArchitectureFlowModal
+            project={flowProject}
+            projects={site.projects}
+            onSelectProject={(next) => setFlowProject(next)}
+            onClose={() => setFlowProject(null)}
+          />
+        </Suspense>
+      )}
 
-      {/* Interactive Recharts Repository & Commit Frequency Analytics Modal */}
-      <ProjectAnalyticsModal
-        open={analyticsModal.open}
-        initialProjectId={analyticsModal.projectId}
-        projects={site.projects}
-        onClose={() => setAnalyticsModal({ open: false, projectId: null })}
-      />
+      {/* Interactive Recharts Repository & Commit Frequency Analytics Modal (lazy-loaded on demand) */}
+      {analyticsModal.open && (
+        <Suspense fallback={null}>
+          <ProjectAnalyticsModal
+            open={analyticsModal.open}
+            initialProjectId={analyticsModal.projectId}
+            projects={site.projects}
+            onClose={() => setAnalyticsModal({ open: false, projectId: null })}
+          />
+        </Suspense>
+      )}
 
       {/* Swiss Editorial Deep-Dive Case Study Sheet */}
       <ProjectCaseStudySheet
         project={caseStudyProject}
         onClose={() => setCaseStudyProject(null)}
         onOpenFlow={(p) => setFlowProject(p)}
+        onInspectImage={(p) => setLightboxProject(p)}
         onAskAI={onAskAI}
         onCollaborate={onCollaborate}
       />
 
-      {/* Spring Lightbox Preview */}
-      <AnimatePresence>
-        {lightboxProject && lightboxProject.image && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            onClick={() => setLightboxProject(null)}
-            data-lenis-prevent
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm overscroll-none"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ type: "spring", stiffness: 360, damping: 28 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-3xl overflow-hidden rounded-xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl"
-            >
-              <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-3">
-                <div>
-                  <p className="font-serif text-[18px] text-[var(--fg)]">
-                    {lightboxProject.title}
-                  </p>
-                  <p className="font-mono text-[11px] text-[var(--soft)]">
-                    {lightboxProject.subtitle}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setLightboxProject(null)}
-                  aria-label="Close preview"
-                  className="inline-flex size-8 items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
+      {/* Spring Lightbox Preview (Portaled to document.body for guaranteed viewport anchoring) */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {lightboxProject && lightboxProject.image && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                onClick={() => setLightboxProject(null)}
+                data-lenis-prevent
+                className="fixed inset-0 z-[90] flex items-center justify-center bg-black/82 p-3 sm:p-6 backdrop-blur-md overscroll-none"
+              >
+                <motion.div
+                  ref={lightboxRef}
+                  tabIndex={-1}
+                  initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 10 }}
+                  transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                  onClick={(e) => e.stopPropagation()}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={`${lightboxProject.title} preview`}
+                  className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl focus:outline-none"
                 >
-                  <X className="size-4" />
-                </button>
-              </div>
-              <img
-                src={lightboxProject.image}
-                alt={lightboxProject.title}
-                className="max-h-[72vh] w-full object-contain bg-[var(--chip)]"
-              />
-            </motion.div>
-          </motion.div>
+                  <div className="flex shrink-0 items-center justify-between gap-4 border-b border-[var(--line)] bg-[var(--card)] px-5 py-3.5">
+                    <div className="min-w-0">
+                      <p className="truncate font-serif text-[19px] leading-snug text-[var(--fg)]">
+                        {lightboxProject.title}
+                      </p>
+                      <p className="truncate font-mono text-[11px] text-[var(--soft)]">
+                        {lightboxProject.subtitle}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {lightboxProject.links.live && (
+                        <a
+                          href={lightboxProject.links.live}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="hidden sm:inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2.5 py-1.5 font-mono text-[11px] font-medium text-[var(--accent-fg)] transition-all hover:brightness-110"
+                        >
+                          <span>Live Demo</span>
+                          <ArrowUpRight className="size-3" />
+                        </a>
+                      )}
+                      <a
+                        href={lightboxProject.image}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hidden sm:inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--fg)]"
+                      >
+                        <span>Open Full Image</span>
+                        <ArrowUpRight className="size-3" />
+                      </a>
+                      <button
+                        ref={lightboxCloseBtnRef}
+                        type="button"
+                        onClick={() => setLightboxProject(null)}
+                        aria-label="Close preview"
+                        className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--line)] text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-[var(--chip)] p-3 sm:p-5">
+                    <img
+                      src={lightboxProject.image}
+                      alt={lightboxProject.title}
+                      className={`max-h-[76vh] w-auto max-w-full rounded-lg object-contain shadow-lg ${
+                        lightboxProject.imageOrientation === "portrait"
+                          ? "border border-black/10 bg-white dark:border-white/15"
+                          : ""
+                      }`}
+                    />
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </section>
   );
 }
