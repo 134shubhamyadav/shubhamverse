@@ -74,7 +74,7 @@ export function LetterReveal({
               return (
                 <span
                   key={`${wordIdx}-${charIdx}`}
-                  className="inline-block overflow-hidden py-[0.12em] -my-[0.12em]"
+                  className="inline-block overflow-hidden py-[0.18em] -my-[0.18em]"
                 >
                   <motion.span
                     initial={{ y: "105%", opacity: 0, filter: "blur(3px)" }}

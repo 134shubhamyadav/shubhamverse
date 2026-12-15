@@ -11,7 +11,6 @@ import {
   CHAT_MODE_HINTS,
   COMPACT_PORTFOLIO_SYSTEM_PROMPT,
   PRIVATE_MENTOR_SYSTEM_PROMPT,
-  getOfflineFallbackReply,
   matchLocalShubhReply,
 } from "./src/lib/shubhLocalBot.ts";
 
@@ -23,7 +22,7 @@ const isProduction = process.env.NODE_ENV === "production";
 
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"] as const;
-const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen"] as const;
+const GEMINI_PRIMARY_MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen"] as const;
 
 const CHAT_CACHE_TTL_MS = 15 * 60 * 1000;
 const CHAT_CACHE_MAX_ENTRIES = 100;
@@ -140,16 +139,12 @@ async function streamFromGroq(
       }).finally(() => clearTimeout(timer));
 
       if (!upstream.ok || !upstream.body) {
-        if (upstream.status === 429 || upstream.status === 503) {
-          continue;
-        }
         if (upstream.status === 401 || upstream.status === 403) {
           return null;
         }
         continue;
       }
 
-      writeSseHeaders(res);
       const reader = upstream.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -172,6 +167,7 @@ async function streamFromGroq(
             };
             const delta = parsed.choices?.[0]?.delta?.content;
             if (delta) {
+              writeSseHeaders(res);
               fullText += delta;
               res.write(`data: ${JSON.stringify({ text: delta })}\n\n`);
             }
@@ -181,10 +177,82 @@ async function streamFromGroq(
         }
       }
 
+      if (!fullText.trim()) {
+        continue;
+      }
+
       res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
       res.end();
       return fullText;
     } catch {
+      if (res.headersSent) {
+        return null;
+      }
+      continue;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Streams from Gemini first. Only commits SSE headers once the first non-empty chunk arrives,
+ * so ANY Gemini error (quota, timeout, 404, 503, auth, empty stream) triggers an instant
+ * fallback to Groq within the exact same request with zero visible error to the visitor.
+ */
+async function streamFromGemini(
+  ai: GoogleGenAI,
+  systemInstruction: string,
+  normalized: ChatMessageInput[],
+  res: express.Response
+): Promise<string | null> {
+  const history = normalized.slice(0, -1).map((m) => ({
+    role: m.role,
+    parts: [{ text: m.text.slice(0, 600) }],
+  }));
+  const latestText = normalized[normalized.length - 1]?.text ?? "";
+
+  for (const modelName of GEMINI_PRIMARY_MODELS) {
+    try {
+      const chat = ai.chats.create({
+        model: modelName,
+        history,
+        config: {
+          systemInstruction,
+          maxOutputTokens: 360,
+          temperature: 0.55,
+        },
+      });
+
+      const stream = await Promise.race([
+        chat.sendMessageStream({ message: latestText }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("GEMINI_TIMEOUT")), 10000)
+        ),
+      ]);
+
+      let fullText = "";
+      for await (const chunk of stream) {
+        const c = chunk as GenerateContentResponse;
+        if (c.text) {
+          writeSseHeaders(res);
+          fullText += c.text;
+          res.write(`data: ${JSON.stringify({ text: c.text })}\n\n`);
+        }
+      }
+
+      if (!fullText.trim()) {
+        if (res.headersSent) return null;
+        continue;
+      }
+
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end();
+      return fullText;
+    } catch {
+      if (res.headersSent) {
+        return null;
+      }
       continue;
     }
   }
@@ -212,25 +280,23 @@ function normalizeHistory(raw: ChatMessageInput[]): ChatMessageInput[] {
   return normalized;
 }
 
-const RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000;
-const RATE_LIMIT_MAX_REQUESTS = 25;
-const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT_WINDOW_MS = 2 * 60 * 60 * 1000; // 2 hours
+const RATE_LIMIT_MAX_REQUESTS = 15; // 15 AI calls per 2 hours per client
+const rateLimitStore = new Map<string, number[]>();
 
-function checkRateLimit(clientKey: string): boolean {
+function checkRateLimit(clientKey: string): { allowed: boolean; resetMinutes: number } {
   const now = Date.now();
-  const entry = rateLimitStore.get(clientKey);
-  if (!entry || now > entry.resetAt) {
-    rateLimitStore.set(clientKey, {
-      count: 1,
-      resetAt: now + RATE_LIMIT_WINDOW_MS,
-    });
-    return true;
+  const recent = (rateLimitStore.get(clientKey) ?? []).filter(
+    (ts) => now - ts < RATE_LIMIT_WINDOW_MS
+  );
+  if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
+    rateLimitStore.set(clientKey, recent);
+    const resetMs = Math.max(0, RATE_LIMIT_WINDOW_MS - (now - recent[0]));
+    return { allowed: false, resetMinutes: Math.max(1, Math.ceil(resetMs / 60000)) };
   }
-  if (entry.count >= RATE_LIMIT_MAX_REQUESTS) {
-    return false;
-  }
-  entry.count += 1;
-  return true;
+  recent.push(now);
+  rateLimitStore.set(clientKey, recent);
+  return { allowed: true, resetMinutes: 0 };
 }
 
 const DATA_DIR = path.resolve(__dirname, ".data");
@@ -757,8 +823,11 @@ async function startServer() {
       return;
     }
 
-    // 1. Zero-token instant bot fast path (greetings, small talk, core portfolio FAQs)
-    const instantReply = matchLocalShubhReply(lastMsg.text, { privateMode });
+    // 1. Verified internal-memory fast path (greetings, small talk, verified single-topic FAQs)
+    const instantReply = matchLocalShubhReply(lastMsg.text, {
+      privateMode,
+      hasHistory: normalized.length > 1,
+    });
     if (instantReply) {
       writeSseHeaders(res);
       res.write(`data: ${JSON.stringify({ text: instantReply })}\n\n`);
@@ -783,20 +852,41 @@ async function startServer() {
       }
     }
 
-    // 3. Rate limit only actual LLM calls
+    // 3. Rate limit only actual LLM calls (15 per 2 hours per device/IP)
     const clientIp = req.ip || req.socket.remoteAddress || "unknown";
-    if (!checkRateLimit(clientIp)) {
-      res.status(429).json({
-        error:
-          "You've sent several messages quickly. Please wait a couple of minutes before asking again.",
-      });
-      return;
+    if (!privateMode) {
+      const limitCheck = checkRateLimit(clientIp);
+      if (!limitCheck.allowed) {
+        const resetLabel =
+          limitCheck.resetMinutes >= 60
+            ? `${Math.ceil(limitCheck.resetMinutes / 60)} hr`
+            : `${limitCheck.resetMinutes} min`;
+        res.status(429).json({
+          error: `You've reached the 15-message AI limit for this 2-hour window. Quota resets in about ${resetLabel}.`,
+        });
+        return;
+      }
     }
 
     try {
-      // 4. Primary: Ultra-fast Groq streaming (process.env.GROQ_API_KEY)
+      // 4. Primary: Gemini streaming (instant fallback to Groq on ANY error)
+      const ai = getGeminiClient();
+      if (ai) {
+        const geminiReply = await streamFromGemini(
+          ai,
+          systemInstruction,
+          normalized,
+          res
+        );
+        if (geminiReply !== null) {
+          if (cacheKey) setCachedChatReply(cacheKey, geminiReply);
+          return;
+        }
+      }
+
+      // 5. Instant Fallback: Ultra-fast Groq streaming if Gemini failed or isn't configured
       const groqKey = process.env.GROQ_API_KEY?.trim();
-      if (groqKey) {
+      if (groqKey && !res.headersSent) {
         const groqReply = await streamFromGroq(
           groqKey,
           systemInstruction,
@@ -809,65 +899,20 @@ async function startServer() {
         }
       }
 
-      // 5. Secondary fallback: Fast Gemini streaming (process.env.GEMINI_API_KEY)
-      const ai = getGeminiClient();
-      if (ai) {
-        const history = normalized.slice(0, -1).map((m) => ({
-          role: m.role,
-          parts: [{ text: m.text.slice(0, 600) }],
-        }));
-
-        let stream: AsyncGenerator<GenerateContentResponse> | null = null;
-        let lastErr: unknown = null;
-
-        for (const modelName of GEMINI_FALLBACK_MODELS) {
-          try {
-            const chat = ai.chats.create({
-              model: modelName,
-              history,
-              config: {
-                systemInstruction,
-                maxOutputTokens: 320,
-                temperature: 0.45,
-              },
-            });
-            stream = await chat.sendMessageStream({ message: lastMsg.text });
-            break;
-          } catch (err) {
-            lastErr = err;
-            const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
-            if (msg.includes("503") || msg.includes("unavailable") || msg.includes("high demand") || msg.includes("429")) {
-              continue;
-            }
-            throw err;
-          }
-        }
-
-        if (!stream) {
-          throw lastErr ?? new Error("No available AI model.");
-        }
-
-        writeSseHeaders(res);
-        let fullText = "";
-        for await (const chunk of stream) {
-          const c = chunk as GenerateContentResponse;
-          if (c.text) {
-            fullText += c.text;
-            res.write(`data: ${JSON.stringify({ text: c.text })}\n\n`);
-          }
-        }
-        if (cacheKey && fullText) setCachedChatReply(cacheKey, fullText);
-        res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      // 6. Both providers failed: surface a clean error so Regenerate button appears
+      if (!res.headersSent) {
+        res.status(503).json({
+          error:
+            "Both AI providers are temporarily busy. Tap Regenerate to try again.",
+        });
+      } else {
+        res.write(
+          `data: ${JSON.stringify({
+            error: "Stream interrupted. Tap Regenerate to try again.",
+          })}\n\n`
+        );
         res.end();
-        return;
       }
-
-      // 6. Graceful offline/unconfigured fallback
-      const fallbackText = getOfflineFallbackReply(lastMsg.text);
-      writeSseHeaders(res);
-      res.write(`data: ${JSON.stringify({ text: fallbackText })}\n\n`);
-      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-      res.end();
     } catch (err) {
       const { status, message } = formatApiError(err);
       if (!res.headersSent) {
@@ -882,7 +927,7 @@ async function startServer() {
   if (!isProduction) {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false },
       appType: "spa",
     });
     app.use(vite.middlewares);

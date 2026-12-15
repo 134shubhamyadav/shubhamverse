@@ -217,19 +217,19 @@ export function Hero({
               <SplitHeadline text={site.name} />
             </h1>
 
-            <div className="mt-4 flex h-[28px] items-center gap-3 overflow-hidden">
+            <div className="mt-4 flex min-h-[46px] sm:min-h-[30px] items-start sm:items-center gap-3 py-0.5">
               <span
                 aria-hidden="true"
-                className="h-[2px] w-7 shrink-0 rounded-full bg-[var(--accent)]"
+                className="mt-[0.62em] sm:mt-0 h-[2px] w-7 shrink-0 rounded-full bg-[var(--accent)]"
               />
               <AnimatePresence mode="wait">
                 <motion.p
                   key={titles[headlineIndex % titles.length]}
-                  initial={{ y: 16, opacity: 0, filter: "blur(4px)" }}
+                  initial={{ y: 8, opacity: 0, filter: "blur(4px)" }}
                   animate={{ y: 0, opacity: 1, filter: "blur(0px)" }}
-                  exit={{ y: -16, opacity: 0, filter: "blur(4px)" }}
+                  exit={{ y: -8, opacity: 0, filter: "blur(4px)" }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  className="font-mono text-[13.5px] sm:text-[15px] font-medium text-[var(--fg)]/85"
+                  className="font-mono text-[13.5px] sm:text-[15px] leading-[1.45] font-medium text-[var(--fg)]/85"
                 >
                   {titles[headlineIndex % titles.length]}
                 </motion.p>

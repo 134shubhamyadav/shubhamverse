@@ -7,6 +7,7 @@ import {
 
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"] as const;
+const GEMINI_PRIMARY_MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen"] as const;
 
 interface ChatMessageInput {
   role: "user" | "model";
@@ -45,20 +46,227 @@ function sseResponseFromText(text: string): Response {
   });
 }
 
-const RATE_WINDOW_MS = 5 * 60 * 1000;
-const RATE_MAX_REQUESTS = 25;
-const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+const RATE_WINDOW_MS = 2 * 60 * 60 * 1000; // 2 hours
+const RATE_MAX_REQUESTS = 15; // 15 AI calls per 2 hours per client IP
+const rateBuckets = new Map<string, number[]>();
 
-function allowRequest(ip: string): boolean {
+function allowRequest(ip: string): { allowed: boolean; resetMinutes: number } {
   const now = Date.now();
-  const entry = rateBuckets.get(ip);
-  if (!entry || now > entry.resetAt) {
-    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return true;
+  const recent = (rateBuckets.get(ip) ?? []).filter(
+    (ts) => now - ts < RATE_WINDOW_MS
+  );
+  if (recent.length >= RATE_MAX_REQUESTS) {
+    rateBuckets.set(ip, recent);
+    const resetMs = Math.max(0, RATE_WINDOW_MS - (now - recent[0]));
+    return { allowed: false, resetMinutes: Math.max(1, Math.ceil(resetMs / 60000)) };
   }
-  if (entry.count >= RATE_MAX_REQUESTS) return false;
-  entry.count += 1;
-  return true;
+  recent.push(now);
+  rateBuckets.set(ip, recent);
+  return { allowed: true, resetMinutes: 0 };
+}
+
+async function tryGeminiStream(
+  geminiKey: string,
+  systemPrompt: string,
+  normalized: ChatMessageInput[]
+): Promise<Response | null> {
+  const contents = normalized.map((m) => ({
+    role: m.role === "model" ? "model" : "user",
+    parts: [{ text: m.text.slice(0, 600) }],
+  }));
+
+  for (const model of GEMINI_PRIMARY_MODELS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(geminiKey)}`;
+
+      const upstream = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: {
+            maxOutputTokens: 360,
+            temperature: 0.55,
+          },
+        }),
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timer));
+
+      if (!upstream.ok || !upstream.body) {
+        continue;
+      }
+
+      const upstreamBody = upstream.body;
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder();
+
+      const stream = new ReadableStream({
+        async start(ctrl) {
+          const reader = upstreamBody.getReader();
+          let buffer = "";
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split("\n");
+              buffer = lines.pop() ?? "";
+              for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed.startsWith("data:")) continue;
+                const dataStr = trimmed.slice(5).trim();
+                if (!dataStr) continue;
+                try {
+                  const parsed = JSON.parse(dataStr) as {
+                    candidates?: Array<{
+                      content?: { parts?: Array<{ text?: string }> };
+                    }>;
+                  };
+                  const parts = parsed.candidates?.[0]?.content?.parts ?? [];
+                  for (const part of parts) {
+                    if (part.text) {
+                      ctrl.enqueue(
+                        encoder.encode(
+                          `data: ${JSON.stringify({ text: part.text })}\n\n`
+                        )
+                      );
+                    }
+                  }
+                } catch {
+                  // skip partial chunk
+                }
+              }
+            }
+            ctrl.enqueue(
+              encoder.encode(`data: ${JSON.stringify({ done: true })}\n\n`)
+            );
+          } finally {
+            reader.releaseLock();
+            ctrl.close();
+          }
+        },
+      });
+
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+        },
+      });
+    } catch {
+      continue;
+    }
+  }
+
+  return null;
+}
+
+async function tryGroqStream(
+  groqKey: string,
+  systemPrompt: string,
+  normalized: ChatMessageInput[]
+): Promise<Response | null> {
+  const groqMessages = [
+    { role: "system", content: systemPrompt },
+    ...normalized.map((m) => ({
+      role: m.role === "model" ? "assistant" : "user",
+      content: m.text.slice(0, 600),
+    })),
+  ];
+
+  for (const model of GROQ_MODELS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 14000);
+    try {
+      const upstream = await fetch(GROQ_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${groqKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: groqMessages,
+          stream: true,
+          temperature: 0.55,
+          max_tokens: 480,
+        }),
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timer));
+
+      if (!upstream.ok || !upstream.body) {
+        if (upstream.status === 401 || upstream.status === 403) {
+          return null;
+        }
+        continue;
+      }
+
+      const upstreamBody = upstream.body;
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder();
+
+      const stream = new ReadableStream({
+        async start(ctrl) {
+          const reader = upstreamBody.getReader();
+          let buffer = "";
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split("\n");
+              buffer = lines.pop() ?? "";
+              for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed.startsWith("data:")) continue;
+                const dataStr = trimmed.slice(5).trim();
+                if (!dataStr || dataStr === "[DONE]") continue;
+                try {
+                  const parsed = JSON.parse(dataStr) as {
+                    choices?: Array<{ delta?: { content?: string } }>;
+                  };
+                  const delta = parsed.choices?.[0]?.delta?.content;
+                  if (delta) {
+                    ctrl.enqueue(
+                      encoder.encode(
+                        `data: ${JSON.stringify({ text: delta })}\n\n`
+                      )
+                    );
+                  }
+                } catch {
+                  // skip partial chunk
+                }
+              }
+            }
+            ctrl.enqueue(
+              encoder.encode(`data: ${JSON.stringify({ done: true })}\n\n`)
+            );
+          } finally {
+            reader.releaseLock();
+            ctrl.close();
+          }
+        },
+      });
+
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+        },
+      });
+    } catch {
+      continue;
+    }
+  }
+
+  return null;
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -107,30 +315,32 @@ export async function POST(request: Request): Promise<Response> {
       : "overview";
   const privateMode = Boolean(body.privateMode) || modeKey === "mentor";
 
-  // Zero-token fast path for greetings, small talk & verified portfolio FAQs
-  const instantReply = matchLocalShubhReply(lastMsg.text, { privateMode });
+  // Verified internal-memory fast path (0 tokens)
+  const instantReply = matchLocalShubhReply(lastMsg.text, {
+    privateMode,
+    hasHistory: normalized.length > 1,
+  });
   if (instantReply) {
     return sseResponseFromText(instantReply);
   }
 
+  // Sliding-window limit: 15 AI requests per 2 hours per client IP
   const forwarded = request.headers.get("x-forwarded-for") || "unknown";
   const clientIp = forwarded.split(",")[0]?.trim() || "unknown";
-  if (!allowRequest(clientIp)) {
-    return Response.json(
-      {
-        error:
-          "You've sent several messages quickly. Please wait a couple of minutes before asking again.",
-      },
-      { status: 429 }
-    );
-  }
-
-  const groqKey = process.env.GROQ_API_KEY?.trim();
-  if (!groqKey) {
-    return Response.json(
-      { error: "AI backend key is not configured on the server." },
-      { status: 503 }
-    );
+  if (!privateMode) {
+    const limitCheck = allowRequest(clientIp);
+    if (!limitCheck.allowed) {
+      const resetLabel =
+        limitCheck.resetMinutes >= 60
+          ? `${Math.ceil(limitCheck.resetMinutes / 60)} hr`
+          : `${limitCheck.resetMinutes} min`;
+      return Response.json(
+        {
+          error: `You've reached the 15-message AI limit for this 2-hour window. Quota resets in about ${resetLabel}.`,
+        },
+        { status: 429 }
+      );
+    }
   }
 
   const basePrompt = privateMode
@@ -138,108 +348,25 @@ export async function POST(request: Request): Promise<Response> {
     : COMPACT_PORTFOLIO_SYSTEM_PROMPT;
   const systemPrompt = `${basePrompt}\n${CHAT_MODE_HINTS[modeKey]}`;
 
-  const groqMessages = [
-    { role: "system", content: systemPrompt },
-    ...normalized.map((m) => ({
-      role: m.role === "model" ? "assistant" : "user",
-      content: m.text.slice(0, 600),
-    })),
-  ];
-
-  let upstreamRes: Response | null = null;
-  for (const model of GROQ_MODELS) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 14000);
-    try {
-      const res = await fetch(GROQ_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${groqKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages: groqMessages,
-          stream: true,
-          temperature: 0.45,
-          max_tokens: 480,
-        }),
-        signal: controller.signal,
-      }).finally(() => clearTimeout(timer));
-
-      if (res.ok && res.body) {
-        upstreamRes = res;
-        break;
-      }
-      if (res.status === 429 || res.status === 503) {
-        continue;
-      }
-      return Response.json(
-        { error: "Unable to complete the reply right now. Please try again." },
-        { status: res.status === 401 ? 503 : 502 }
-      );
-    } catch {
-      continue;
-    }
+  // 1. Primary: Gemini streaming (falls back instantly to Groq on ANY error)
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (geminiKey) {
+    const geminiRes = await tryGeminiStream(geminiKey, systemPrompt, normalized);
+    if (geminiRes) return geminiRes;
   }
 
-  if (!upstreamRes || !upstreamRes.body) {
-    return Response.json(
-      { error: "The AI service is busy right now. Please try again in a moment." },
-      { status: 503 }
-    );
+  // 2. Instant Secondary Fallback: Groq streaming
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+  if (groqKey) {
+    const groqRes = await tryGroqStream(groqKey, systemPrompt, normalized);
+    if (groqRes) return groqRes;
   }
 
-  const upstreamBody = upstreamRes.body;
-  const encoder = new TextEncoder();
-  const decoder = new TextDecoder();
-
-  const stream = new ReadableStream({
-    async start(controller) {
-      const reader = upstreamBody.getReader();
-      let buffer = "";
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() ?? "";
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed.startsWith("data:")) continue;
-            const dataStr = trimmed.slice(5).trim();
-            if (!dataStr || dataStr === "[DONE]") continue;
-            try {
-              const parsed = JSON.parse(dataStr) as {
-                choices?: Array<{ delta?: { content?: string } }>;
-              };
-              const delta = parsed.choices?.[0]?.delta?.content;
-              if (delta) {
-                controller.enqueue(
-                  encoder.encode(`data: ${JSON.stringify({ text: delta })}\n\n`)
-                );
-              }
-            } catch {
-              // skip partial JSON chunk
-            }
-          }
-        }
-        controller.enqueue(
-          encoder.encode(`data: ${JSON.stringify({ done: true })}\n\n`)
-        );
-      } finally {
-        reader.releaseLock();
-        controller.close();
-      }
+  return Response.json(
+    {
+      error:
+        "Both AI providers are temporarily busy. Tap Regenerate to try again.",
     },
-  });
-
-  return new Response(stream, {
-    status: 200,
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-    },
-  });
+    { status: 503 }
+  );
 }

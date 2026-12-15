@@ -31,10 +31,8 @@ import { KnowledgeBaseModal } from "@/src/components/KnowledgeBaseModal";
 import { usePortfolio } from "@/src/context/PortfolioContext";
 import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
 import { useDialogA11y } from "@/src/hooks/useDialogA11y";
-import {
-  getOfflineFallbackReply,
-  matchLocalShubhReply,
-} from "@/src/lib/shubhLocalBot";
+import { verifyAndRouteShubhQuery } from "@/src/lib/shubhLocalBot";
+import { checkDeviceQuota, consumeDeviceQuota } from "@/src/lib/chatQuota";
 import { copyTextSafe } from "@/src/lib/clipboard";
 import type { Project } from "@/src/config/site";
 
@@ -43,6 +41,7 @@ interface ChatMessage {
   role: "user" | "model";
   text: string;
   error?: boolean;
+  userPrompt?: string;
 }
 
 interface SpeechRecognitionEventLike {
@@ -366,17 +365,15 @@ function detectReferencedProjects(text: string, projects: Project[]): Project[] 
   return matches.slice(0, 2);
 }
 
-function getSmartActions(text: string): {
+function getSmartActions(userPrompt?: string): {
   showResume: boolean;
   showContact: boolean;
 } {
-  const lower = text.toLowerCase();
-  const showResume =
-    /\b(resume|cv|internship|bright hub|inamigos|cgpa|education|certificate|hiring|recruiter)\b/.test(
-      lower
-    );
+  if (!userPrompt) return { showResume: false, showContact: false };
+  const lower = userPrompt.toLowerCase();
+  const showResume = /\b(resume|cv|curriculum vitae|download pdf)\b/.test(lower);
   const showContact =
-    /\b(contact|email|reach|linkedin|hire|collaborat|available|availability|phone)\b/.test(
+    /\b(contact|email|mail|phone|call|whatsapp|reach|hire|hiring|connect|linkedin|freelance)\b/.test(
       lower
     );
   return { showResume, showContact };
@@ -637,27 +634,79 @@ export function PortfolioChatbot({
       id: replyId,
       role: "model",
       text: "",
+      userPrompt: trimmed,
     };
 
     const baseMessages = overrideHistory ?? messages;
-
-    // Instant zero-token path for greetings, small talk & verified portfolio FAQs
-    const instantReply = matchLocalShubhReply(trimmed, { privateMode });
-    if (instantReply) {
-      setMessages([
-        ...baseMessages.filter((m) => !m.error),
-        userMsg,
-        { id: replyId, role: "model", text: instantReply },
-      ]);
-      setInput("");
-      return;
-    }
-
     const validHistory = baseMessages
       .filter((m) => !m.error && m.text.trim().length > 0)
       .slice(-5)
       .map((m) => ({ role: m.role, text: m.text.slice(0, 600) }));
-    const payload = [...validHistory, { role: "user" as const, text: trimmed }];
+
+    // Helper: silky typewriter reveal for internal memory / fallback replies, matching live AI stream
+    const typeOutReply = async (fullText: string, signal: AbortSignal) => {
+      const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
+      if (reducedMotion) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === replyId ? { ...m, text: fullText } : m))
+        );
+        return;
+      }
+
+      // Brief thinking pulse before typing begins
+      await new Promise<void>((resolve) => {
+        const t = window.setTimeout(resolve, 140);
+        signal.addEventListener(
+          "abort",
+          () => {
+            window.clearTimeout(t);
+            resolve();
+          },
+          { once: true }
+        );
+      });
+      if (signal.aborted) return;
+
+      const total = fullText.length;
+      const chunkSize = total > 420 ? 7 : total > 200 ? 5 : 3;
+      let cursor = 0;
+
+      while (cursor < total && !signal.aborted) {
+        cursor = Math.min(total, cursor + chunkSize);
+        // Snap cleanly to whitespace when close so words flow naturally
+        if (cursor < total && fullText[cursor] !== " " && fullText[cursor] !== "\n") {
+          const nextSpace = fullText.indexOf(" ", cursor);
+          if (nextSpace !== -1 && nextSpace - cursor <= 3) {
+            cursor = nextSpace + 1;
+          }
+        }
+        const slice = fullText.slice(0, cursor);
+        setMessages((prev) =>
+          prev.map((m) => (m.id === replyId ? { ...m, text: slice } : m))
+        );
+
+        await new Promise<void>((resolve) => {
+          const delay = total > 420 ? 14 : 18;
+          const t = window.setTimeout(resolve, delay);
+          signal.addEventListener(
+            "abort",
+            () => {
+              window.clearTimeout(t);
+              resolve();
+            },
+            { once: true }
+          );
+        });
+      }
+    };
+
+    // First verify query intent & answer relevance before choosing internal memory vs live AI
+    const routeDecision = verifyAndRouteShubhQuery(trimmed, {
+      privateMode,
+      hasHistory: validHistory.length > 0,
+    });
 
     setMessages([
       ...baseMessages.filter((m) => !m.error),
@@ -670,6 +719,48 @@ export function PortfolioChatbot({
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+
+    if (routeDecision.source === "memory" && routeDecision.reply) {
+      try {
+        await typeOutReply(routeDecision.reply, controller.signal);
+        if (controller.signal.aborted) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === replyId && !m.text.trim()
+                ? { ...m, text: "Generation stopped.", error: true }
+                : m
+            )
+          );
+        }
+      } finally {
+        setStreaming(false);
+      }
+      return;
+    }
+
+    // Per-device 15 AI messages / 2 hours limit (shared across all tabs via localStorage)
+    const quota = checkDeviceQuota();
+    if (!privateMode && !quota.allowed) {
+      const resetLabel =
+        quota.resetInMinutes >= 60
+          ? `${Math.ceil(quota.resetInMinutes / 60)} hr`
+          : `${quota.resetInMinutes} min`;
+      try {
+        await typeOutReply(
+          `You've used all **${quota.limit} AI messages** for this 2-hour window on this device. Your quota resets in about **${resetLabel}**. Quick portfolio FAQs still work anytime, or feel free to message me directly from the Contact section.`,
+          controller.signal
+        );
+      } finally {
+        setStreaming(false);
+      }
+      return;
+    }
+
+    if (!privateMode) {
+      consumeDeviceQuota();
+    }
+
+    const payload = [...validHistory, { role: "user" as const, text: trimmed }];
 
     let accumulated = "";
 
@@ -708,13 +799,6 @@ export function PortfolioChatbot({
       });
 
       if (!res.ok) {
-        if (res.status === 404 || res.status === 503) {
-          const fallback = getOfflineFallbackReply(trimmed);
-          setMessages((prev) =>
-            prev.map((m) => (m.id === replyId ? { ...m, text: fallback } : m))
-          );
-          return;
-        }
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(data.error || `Request failed (${res.status})`);
       }
@@ -1123,11 +1207,18 @@ export function PortfolioChatbot({
                         Boolean(msg.text.trim()) &&
                         !isCurrentlyStreaming;
 
-                      const mentionedProjects = showAttachments
-                        ? detectReferencedProjects(msg.text, site.projects)
-                        : [];
+                      const promptLower = (msg.userPrompt ?? "").toLowerCase();
+                      const userAskedProjects =
+                        /\b(projects?|repos?|railgrid|rail grid|voicekhata|voice khata|brutalaudit|brutal audit|netalens|neta lens|advenza|negotiate|built|work)\b/.test(
+                          promptLower
+                        );
+
+                      const mentionedProjects =
+                        showAttachments && userAskedProjects
+                          ? detectReferencedProjects(msg.text, site.projects)
+                          : [];
                       const smartActions = showAttachments
-                        ? getSmartActions(msg.text)
+                        ? getSmartActions(msg.userPrompt)
                         : { showResume: false, showContact: false };
 
                       return (
@@ -1270,7 +1361,7 @@ export function PortfolioChatbot({
                               </div>
                             )}
 
-                            {/* Subtle Message Actions */}
+                            {/* Subtle Message Actions: Copy on success, Regenerate ONLY on error */}
                             {!streaming && (msg.text || msg.error) && (
                               <div className="flex items-center gap-3 px-1 font-mono text-[10.5px] text-[var(--soft)]">
                                 {msg.error && lastPrompt && (
@@ -1280,7 +1371,7 @@ export function PortfolioChatbot({
                                     className="inline-flex items-center gap-1 text-[var(--fg)] transition-opacity hover:opacity-75 cursor-pointer"
                                   >
                                     <RefreshCw className="size-3" />
-                                    <span>Retry</span>
+                                    <span>Regenerate</span>
                                   </button>
                                 )}
 
@@ -1303,17 +1394,6 @@ export function PortfolioChatbot({
                                         <span>Copy</span>
                                       </>
                                     )}
-                                  </button>
-                                )}
-
-                                {!msg.error && isLatestModel && lastPrompt && (
-                                  <button
-                                    type="button"
-                                    onClick={handleRegenerate}
-                                    className="inline-flex items-center gap-1 transition-colors hover:text-[var(--fg)] cursor-pointer"
-                                  >
-                                    <RefreshCw className="size-3" />
-                                    <span>Regenerate</span>
                                   </button>
                                 )}
                               </div>
