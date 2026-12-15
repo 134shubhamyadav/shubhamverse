@@ -21,7 +21,7 @@ export function ScrollProgress() {
     <motion.div
       aria-hidden="true"
       style={{ scaleX }}
-      className="no-print fixed top-0 right-0 left-0 z-50 h-[1.5px] origin-left bg-[var(--fg)] opacity-75 pointer-events-none"
+      className="no-print fixed top-0 right-0 left-0 z-50 h-[2px] origin-left bg-gradient-to-r from-[var(--fg)] via-[var(--accent)] to-[var(--accent)] opacity-90 pointer-events-none"
     />
   );
 }
@@ -499,11 +499,21 @@ export function ArchitecturalCursor() {
       style={{ x, y }}
       animate={{
         opacity: visible ? 1 : 0,
-        scale: interactive ? 1.55 : 1,
+        scale: interactive ? 1.65 : 1,
       }}
       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-      className="no-print pointer-events-none fixed top-0 left-0 z-50 -mt-3 -ml-3 size-6 rounded-full border border-[var(--fg)]/35 mix-blend-difference"
-    />
+      className={`no-print pointer-events-none fixed top-0 left-0 z-50 -mt-3 -ml-3 grid size-6 place-items-center rounded-full border transition-colors duration-150 ${
+        interactive
+          ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+          : "border-[var(--fg)]/35 mix-blend-difference"
+      }`}
+    >
+      <span
+        className={`size-1 rounded-full transition-opacity duration-150 ${
+          interactive ? "bg-[var(--accent)] opacity-100" : "opacity-0"
+        }`}
+      />
+    </motion.div>
   );
 }
 

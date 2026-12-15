@@ -12,6 +12,7 @@ import { CommandPalette } from "@/src/components/CommandPalette";
 import { ResumeModal } from "@/src/components/ResumeModal";
 import { PortfolioChatbot } from "@/src/components/PortfolioChatbot";
 import { SectionRail } from "@/src/components/SectionRail";
+import { MobileDock } from "@/src/components/MobileDock";
 import { Hero } from "@/src/sections/Hero";
 import { Projects } from "@/src/sections/Projects";
 import { About } from "@/src/sections/About";
@@ -66,13 +67,13 @@ function PortfolioShell() {
   }, []);
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[var(--bg)] text-[var(--fg)]">
+    <div className="relative min-h-screen overflow-x-clip bg-[var(--bg)] pb-16 text-[var(--fg)] md:pb-0">
       {/* Subtle architectural container rails & tactile paper grain */}
       <div
         aria-hidden="true"
         className="no-print pointer-events-none fixed inset-0 z-0 overflow-hidden"
       >
-        <div className="editorial-grain absolute inset-0 opacity-[0.028] dark:opacity-[0.032]" />
+        <div className="editorial-grain absolute inset-0 opacity-[0.025] dark:opacity-[0.03]" />
         <div className="mx-auto hidden h-full w-full max-w-[1360px] border-x border-[var(--line)]/55 xl:block" />
       </div>
 
@@ -85,10 +86,10 @@ function PortfolioShell() {
         <AnimatePresence mode="wait">
           <motion.div
             key={route}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, y: -6, filter: "blur(3px)" }}
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
           >
             {route === "home" && (
               <>
@@ -161,6 +162,8 @@ function PortfolioShell() {
         onConsumedPrompt={() => setQueuedPrompt(null)}
       />
 
+      <MobileDock />
+
       <AnimatePresence>
         {toast && (
           <motion.div
@@ -170,7 +173,7 @@ function PortfolioShell() {
             transition={{ duration: 0.16 }}
             role="status"
             aria-live="polite"
-            className="no-print fixed left-5 bottom-5 z-50 rounded-md border border-[var(--line-strong)] bg-[var(--fg)] px-4 py-2 font-mono text-[11.5px] font-medium text-[var(--bg)] shadow-lg"
+            className="no-print fixed left-4 bottom-16 md:left-5 md:bottom-5 z-50 rounded-lg border border-[var(--accent)]/40 bg-[var(--fg)] px-4 py-2 font-mono text-[11.5px] font-medium text-[var(--bg)] shadow-lg"
           >
             {toast}
           </motion.div>

@@ -48,18 +48,18 @@ export function SectionHeading({
             transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
             className="flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--soft)]"
           >
-            <span>{index}</span>
+            <span className="font-semibold text-[var(--accent)]">{index}</span>
             <motion.span
               aria-hidden="true"
               initial={{ scaleX: 0 }}
               whileInView={{ scaleX: 1 }}
               viewport={{ once: true, amount: 0.4 }}
               transition={{ duration: 0.42, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-              className="h-px w-6 origin-left bg-[var(--line-strong)]"
+              className="h-px w-6 origin-left bg-[var(--accent)]/55"
             />
             {subtitle && <span>{subtitle}</span>}
           </motion.div>
-          <h2 className="mt-2 font-serif text-[32px] sm:text-[40px] leading-[1.06] tracking-tight text-[var(--fg)] text-balance">
+          <h2 className="mt-2 font-display text-[32px] sm:text-[42px] font-semibold leading-[1.05] tracking-[-0.03em] text-[var(--fg)] text-balance">
             <LetterReveal text={title} />
           </h2>
         </div>

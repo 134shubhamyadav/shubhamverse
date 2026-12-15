@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
 import { ArrowDownRight, FileText, RotateCw } from "lucide-react";
 import { Container, CornerMarks } from "@/src/components/Layout";
-import { KineticFieldCanvas } from "@/src/components/EditorialGraphics";
+import { UnicornMeshCanvas } from "@/src/components/UnicornMeshCanvas";
+import { SplineHeroStage } from "@/src/components/SplineHeroStage";
 import { GitHubIcon, InstagramIcon, LinkedInIcon } from "@/src/components/Icons";
 import {
   Magnetic,
@@ -52,7 +53,8 @@ export function Hero({
     target: sectionRef,
     offset: ["start start", "end start"],
   });
-  const cardY = useTransform(scrollYProgress, [0, 1], [0, 28]);
+  const cardY = useTransform(scrollYProgress, [0, 1], [0, 26]);
+  const copyY = useTransform(scrollYProgress, [0, 1], [0, -12]);
 
   const titles =
     site.headlineTitles.length > 0 ? site.headlineTitles : [site.role];
@@ -61,7 +63,7 @@ export function Hero({
     if (titles.length <= 1) return;
     const timer = window.setInterval(() => {
       setHeadlineIndex((prev) => (prev + 1) % titles.length);
-    }, 3600);
+    }, 3400);
     return () => window.clearInterval(timer);
   }, [titles.length]);
 
@@ -99,7 +101,8 @@ export function Hero({
     });
   };
 
-  const activeImgIdx = site.profileImages.length > 0 ? imgIndex % site.profileImages.length : 0;
+  const totalPhotos = site.profileImages.length;
+  const activeImgIdx = totalPhotos > 0 ? imgIndex % totalPhotos : 0;
   const currentAvatar = site.profileImages[activeImgIdx];
   const portraitObjectPosition = currentAvatar?.includes("image_33d7fc51")
     ? "object-[50%_20%]"
@@ -114,19 +117,31 @@ export function Hero({
       aria-label="Introduction"
       className="relative overflow-x-clip"
     >
-      <Container className="pt-6 pb-16 sm:pt-8 sm:pb-20 lg:pt-9 lg:pb-24">
+      {/* Unicorn Studio-inspired interactive refractive light-mesh backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[760px] overflow-hidden"
+        style={{
+          maskImage: "linear-gradient(to bottom, black 62%, transparent 100%)",
+          WebkitMaskImage: "linear-gradient(to bottom, black 62%, transparent 100%)",
+        }}
+      >
+        <UnicornMeshCanvas />
+      </div>
+
+      <Container className="relative z-10 pt-6 pb-14 sm:pt-8 sm:pb-16 lg:pt-9 lg:pb-20">
         {/* Centered Glassmorphism Oval Visitor Greeting right below Navbar */}
         <div className="mb-8 flex min-h-[36px] justify-center sm:mb-10">
           {visitorNumber !== null && (
             <motion.div
-              initial={{ opacity: 0, y: -6, scale: 0.98 }}
+              initial={{ opacity: 0, y: -8, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-[var(--line-strong)]/65 bg-[var(--card)]/75 px-4 py-1.5 text-[12.5px] text-[var(--muted)] shadow-[0_8px_24px_rgba(17,17,19,0.06)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.22)] ring-1 ring-inset ring-white/60 dark:ring-white/10 backdrop-blur-xl"
+              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+              className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-[var(--line-strong)]/65 bg-[var(--card)]/78 px-4 py-1.5 text-[12.5px] text-[var(--muted)] shadow-[0_8px_28px_rgba(37,99,235,0.08)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.32)] ring-1 ring-inset ring-white/65 dark:ring-white/10 backdrop-blur-xl"
             >
               <span>
                 Hey, you&apos;re the{" "}
-                <span className="font-mono font-medium text-[var(--fg)] tabular-nums">
+                <span className="font-mono font-semibold text-[var(--accent)] tabular-nums">
                   {formatOrdinal(visitorNumber)}
                 </span>{" "}
                 visitor
@@ -134,7 +149,7 @@ export function Hero({
               <span aria-hidden="true" className="text-[var(--soft)]">
                 ·
               </span>
-              <span className="font-serif italic text-[14px] text-[var(--fg)]">
+              <span className="font-editorial italic text-[14.5px] text-[var(--fg)]">
                 {note}
               </span>
               {totalViews !== null && totalViews > visitorNumber && (
@@ -151,19 +166,21 @@ export function Hero({
           )}
         </div>
 
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10">
-          {/* Left Column: Swiss Editorial Typography & Actions */}
+        {/* Asymmetric Split-Screen Hero */}
+        <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12 lg:gap-10">
+          {/* Left Column: Expressive Bricolage Grotesque Typography & Kinetic CTAs */}
           <motion.div
-            initial={{ opacity: 0, y: 14 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-7"
+            style={{ y: copyY }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="flex flex-col justify-center lg:col-span-7"
           >
             {/* Coordinate, live Mumbai time & availability metadata line */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] tracking-[0.06em] text-[var(--soft)]">
-              <span>{site.location}</span>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] tracking-[0.05em] text-[var(--soft)]">
+              <span className="text-[var(--fg)] font-medium">{site.location}</span>
               <span aria-hidden="true">/</span>
-              <span>19.0760° N · 72.8777° E</span>
+              <span className="tabular-nums">19.0760° N · 72.8777° E</span>
               {mumbaiTime && (
                 <>
                   <span aria-hidden="true">/</span>
@@ -171,29 +188,35 @@ export function Hero({
                 </>
               )}
               <span aria-hidden="true">/</span>
-              <span className="text-[var(--muted)]">{site.availabilityText}</span>
+              <span className="text-[var(--accent)] font-medium">
+                {site.availabilityText}
+              </span>
             </div>
 
-            <h1 className="mt-5 font-serif text-[46px] sm:text-[62px] lg:text-[72px] leading-[0.98] tracking-[-0.03em] text-[var(--fg)] text-balance">
+            <h1 className="mt-5 font-display text-[48px] sm:text-[64px] lg:text-[76px] font-bold leading-[0.95] tracking-[-0.038em] text-[var(--fg)] text-balance">
               <SplitHeadline text={site.name} />
             </h1>
 
-            <div className="mt-4 h-[26px] overflow-hidden">
+            <div className="mt-4 flex h-[28px] items-center gap-3 overflow-hidden">
+              <span
+                aria-hidden="true"
+                className="h-[2px] w-7 shrink-0 rounded-full bg-[var(--accent)]"
+              />
               <AnimatePresence mode="wait">
                 <motion.p
                   key={titles[headlineIndex % titles.length]}
-                  initial={{ y: 14, opacity: 0, filter: "blur(4px)" }}
+                  initial={{ y: 16, opacity: 0, filter: "blur(4px)" }}
                   animate={{ y: 0, opacity: 1, filter: "blur(0px)" }}
-                  exit={{ y: -14, opacity: 0, filter: "blur(4px)" }}
-                  transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                  className="font-mono text-[13.5px] sm:text-[14.5px] text-[var(--muted)]"
+                  exit={{ y: -16, opacity: 0, filter: "blur(4px)" }}
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  className="font-mono text-[13.5px] sm:text-[15px] font-medium text-[var(--fg)]/85"
                 >
                   {titles[headlineIndex % titles.length]}
                 </motion.p>
               </AnimatePresence>
             </div>
 
-            <p className="mt-5 max-w-2xl text-[15px] sm:text-[16px] leading-[1.7] text-[var(--muted)]">
+            <p className="mt-5 max-w-2xl text-[15.5px] sm:text-[16.5px] leading-[1.72] text-[var(--muted)]">
               {site.tagline}
             </p>
 
@@ -203,18 +226,18 @@ export function Hero({
                 <button
                   type="button"
                   onClick={() => navigate("home", "projects")}
-                  className="group inline-flex items-center gap-2 rounded-md bg-[var(--fg)] px-5 py-2.5 text-[13px] font-semibold text-[var(--bg)] transition-opacity hover:opacity-90 cursor-pointer"
+                  className="group inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-[13px] font-semibold text-[var(--accent-fg)] shadow-[0_10px_26px_-10px_var(--accent-glow)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 cursor-pointer whitespace-nowrap"
                 >
                   <span>Selected Work</span>
                   <ArrowDownRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:translate-y-0.5" />
                 </button>
               </Magnetic>
 
-              <Magnetic strength={0.16}>
+              <Magnetic strength={0.15}>
                 <button
                   type="button"
                   onClick={onOpenResume}
-                  className="inline-flex items-center gap-2 rounded-md border border-[var(--line-strong)] bg-[var(--card)] px-4 py-2.5 text-[13px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg border border-[var(--line-strong)] bg-[var(--card)]/90 px-4 py-2.5 text-[13px] font-medium text-[var(--fg)] backdrop-blur-sm transition-all duration-150 hover:border-[var(--accent)]/60 hover:bg-[var(--hover)] cursor-pointer whitespace-nowrap"
                 >
                   <FileText className="size-3.5 text-[var(--muted)]" />
                   <span>Resume</span>
@@ -228,50 +251,33 @@ export function Hero({
                 type="button"
                 onClick={handleCopyEmail}
                 title="Click to copy email"
-                className="px-2 py-1.5 font-mono text-[12px] text-[var(--soft)] transition-colors hover:text-[var(--fg)] cursor-pointer"
+                className="px-2 py-1.5 font-mono text-[12px] text-[var(--soft)] transition-colors hover:text-[var(--accent)] cursor-pointer"
               >
                 <TextScramble text={site.email} />
               </button>
             </div>
-
-            {/* Key Metrics Rail with Tabular Spring Counters */}
-            <div className="mt-10 grid grid-cols-2 gap-6 border-t border-[var(--line)] pt-7 sm:grid-cols-4">
-              {site.highlights.map((item) => (
-                <div key={item.label}>
-                  <p className="font-serif text-[22px] sm:text-[24px] leading-none text-[var(--fg)]">
-                    <RollingMetric value={item.value} />
-                  </p>
-                  <p className="mt-1.5 text-[12px] font-medium text-[var(--muted)]">
-                    {item.label}
-                  </p>
-                  <p className="mt-0.5 font-mono text-[10.5px] text-[var(--soft)]">
-                    {item.context}
-                  </p>
-                </div>
-              ))}
-            </div>
           </motion.div>
 
-          {/* Right Column: Interactive Kinetic Vector Field + Scroll-Parallax Portrait Card */}
+          {/* Right Column: Spline Interactive 3D Stage + Crossfade Portrait Card */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
+            initial={{ opacity: 0, scale: 0.97, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
             style={{ y: cardY }}
-            transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.6, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
             className="lg:col-span-5"
           >
-            <div className="surface-elevated relative flex min-h-[400px] sm:min-h-[450px] lg:min-h-[490px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-8">
+            <div className="surface-elevated relative flex h-full min-h-[420px] sm:min-h-[460px] lg:min-h-[490px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)]/85 p-6 sm:p-8 backdrop-blur-md">
               <CornerMarks />
 
-              {/* Pointer-reactive monochrome magnetic vector field + harmonic ribbons */}
-              <div className="absolute inset-0">
-                <KineticFieldCanvas />
+              {/* Spline-inspired real-time Three.js 3D sculptural backdrop */}
+              <div className="absolute inset-0 opacity-90">
+                <SplineHeroStage />
               </div>
 
               {/* Centered Editorial Portrait Frame */}
-              <div className="relative z-10 w-full max-w-[260px] xl:max-w-[288px]">
+              <div className="relative z-10 w-full max-w-[262px] xl:max-w-[290px]">
                 <TiltPreview>
-                  <div className="overflow-hidden rounded-xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl">
+                  <div className="overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--bg)]/95 shadow-[0_24px_60px_-20px_rgba(16,17,20,0.32)] dark:shadow-[0_28px_68px_-18px_rgba(0,0,0,0.85)] backdrop-blur-md">
                     <button
                       type="button"
                       onClick={handleCycleAvatar}
@@ -279,32 +285,50 @@ export function Hero({
                       title="Click to switch portrait"
                       className="group relative block aspect-[4/5] w-full overflow-hidden bg-[var(--chip)] cursor-pointer"
                     >
-                      {!avatarError && currentAvatar ? (
-                        <img
-                          key={currentAvatar}
-                          src={currentAvatar}
-                          alt={site.name}
-                          referrerPolicy="no-referrer"
-                          loading="eager"
-                          onError={() => setAvatarError(true)}
-                          className={`h-full w-full object-cover ${portraitObjectPosition}`}
-                        />
-                      ) : (
-                        <span className="flex h-full w-full items-center justify-center font-serif text-3xl text-[var(--fg)]">
-                          {site.initials}
-                        </span>
-                      )}
+                      <AnimatePresence mode="wait">
+                        {!avatarError && currentAvatar ? (
+                          <motion.img
+                            key={currentAvatar}
+                            src={currentAvatar}
+                            alt={site.name}
+                            referrerPolicy="no-referrer"
+                            loading="eager"
+                            onError={() => setAvatarError(true)}
+                            initial={{ opacity: 0, scale: 1.04, filter: "blur(6px)" }}
+                            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                            exit={{ opacity: 0, scale: 0.98, filter: "blur(4px)" }}
+                            transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                            className={`h-full w-full object-cover ${portraitObjectPosition}`}
+                          />
+                        ) : (
+                          <motion.span
+                            key="initials-fallback"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            className="flex h-full w-full items-center justify-center font-display text-3xl font-bold text-[var(--fg)]"
+                          >
+                            {site.initials}
+                          </motion.span>
+                        )}
+                      </AnimatePresence>
 
-                      {site.profileImages.length > 1 && (
-                        <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded border border-[var(--line-strong)] bg-[var(--bg)]/85 px-2 py-1 font-mono text-[10px] text-[var(--fg)] backdrop-blur-sm transition-transform duration-150 group-hover:scale-105">
-                          <RotateCw className="size-2.5" />
-                          <span>Switch</span>
-                        </span>
+                      {/* Film-strip frame index & Switch affordance */}
+                      {totalPhotos > 1 && (
+                        <>
+                          <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-md bg-black/55 px-2 py-0.5 font-mono text-[10px] tabular-nums text-white/90 backdrop-blur-md">
+                            {String(activeImgIdx + 1).padStart(2, "0")} /{" "}
+                            {String(totalPhotos).padStart(2, "0")}
+                          </span>
+                          <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-md border border-white/20 bg-black/60 px-2.5 py-1 font-mono text-[10px] text-white backdrop-blur-md transition-transform duration-150 group-hover:scale-105">
+                            <RotateCw className="size-2.5 transition-transform duration-300 group-hover:rotate-180" />
+                            <span>Switch</span>
+                          </span>
+                        </>
                       )}
                     </button>
 
                     {/* Portrait Spec Bar */}
-                    <div className="flex items-center justify-between border-t border-[var(--line)] px-3.5 py-2.5">
+                    <div className="flex items-center justify-between border-t border-[var(--line)] bg-[var(--card)]/90 px-3.5 py-2.5">
                       <span className="font-mono text-[10.5px] text-[var(--muted)]">
                         {site.socials.githubHandle}
                       </span>
@@ -314,7 +338,7 @@ export function Hero({
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label="GitHub"
-                          className="transition-colors hover:text-[var(--fg)]"
+                          className="transition-colors hover:text-[var(--accent)]"
                         >
                           <GitHubIcon className="size-3.5" />
                         </a>
@@ -323,7 +347,7 @@ export function Hero({
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label="LinkedIn"
-                          className="transition-colors hover:text-[var(--fg)]"
+                          className="transition-colors hover:text-[var(--accent)]"
                         >
                           <LinkedInIcon className="size-3.5" />
                         </a>
@@ -332,7 +356,7 @@ export function Hero({
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label="Instagram"
-                          className="transition-colors hover:text-[var(--fg)]"
+                          className="transition-colors hover:text-[var(--accent)]"
                         >
                           <InstagramIcon className="size-3.5" />
                         </a>
@@ -344,9 +368,34 @@ export function Hero({
             </div>
           </motion.div>
         </div>
+
+        {/* Full-Width 4-Column KPI Strip below the Hero Split */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
+          className="mt-10 grid grid-cols-2 gap-4 rounded-2xl border border-[var(--line)] bg-[var(--card)]/85 p-5 sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-[var(--line)] sm:p-6 backdrop-blur-sm"
+        >
+          {site.highlights.map((item, idx) => (
+            <div
+              key={item.label}
+              className={idx === 0 ? "sm:pr-6" : "sm:px-6"}
+            >
+              <p className="font-display text-[26px] sm:text-[30px] font-bold leading-none tracking-tight text-[var(--fg)]">
+                <RollingMetric value={item.value} />
+              </p>
+              <p className="mt-2 text-[12.5px] font-medium text-[var(--fg)]/90">
+                {item.label}
+              </p>
+              <p className="mt-0.5 font-mono text-[10.5px] text-[var(--soft)]">
+                {item.context}
+              </p>
+            </div>
+          ))}
+        </motion.div>
       </Container>
 
-      {/* Quiet Full-Width Monochrome Ticker Divider */}
+      {/* Quiet Full-Width Architectural Marquee Divider */}
       <TechMarquee items={MARQUEE_ITEMS} />
     </section>
   );

@@ -17,10 +17,10 @@ import {
 
 const LEVEL_CLASSES = [
   "bg-[var(--chip)]",
-  "bg-[var(--fg)]/20",
-  "bg-[var(--fg)]/42",
-  "bg-[var(--fg)]/68",
-  "bg-[var(--fg)]",
+  "bg-[var(--accent)]/20",
+  "bg-[var(--accent)]/44",
+  "bg-[var(--accent)]/72",
+  "bg-[var(--accent)]",
 ];
 
 export function GithubActivity() {
@@ -60,12 +60,13 @@ export function GithubActivity() {
   }, [cells]);
 
   const cadenceOption = useMemo<EChartsCoreOption>(() => {
-    const fg = isDark ? "#f4f4f0" : "#111113";
-    const muted = isDark ? "#a1a1aa" : "#4b4b53";
-    const line = isDark ? "rgba(255,255,255,0.1)" : "rgba(17,17,19,0.1)";
-    const areaTop = isDark ? "rgba(244,244,240,0.2)" : "rgba(17,17,19,0.14)";
-    const areaBottom = isDark ? "rgba(244,244,240,0.01)" : "rgba(17,17,19,0.01)";
-    const tooltipBg = isDark ? "#0e0e11" : "#fbfaf7";
+    const fg = isDark ? "#f4f5f8" : "#111216";
+    const accent = isDark ? "#3b82f6" : "#2563eb";
+    const muted = isDark ? "#9fa6b4" : "#4b5160";
+    const line = isDark ? "rgba(255,255,255,0.1)" : "rgba(17,18,22,0.1)";
+    const areaTop = isDark ? "rgba(59,130,246,0.28)" : "rgba(37,99,235,0.2)";
+    const areaBottom = isDark ? "rgba(59,130,246,0.01)" : "rgba(37,99,235,0.01)";
+    const tooltipBg = isDark ? "#101218" : "#ffffff";
 
     return {
       animationDuration: 480,
@@ -116,8 +117,8 @@ export function GithubActivity() {
           showSymbol: false,
           symbolSize: 5,
           data: weeklySeries.map((w) => w.count),
-          lineStyle: { color: fg, width: 1.5 },
-          itemStyle: { color: fg },
+          lineStyle: { color: accent, width: 1.8 },
+          itemStyle: { color: accent },
           areaStyle: {
             color: {
               type: "linear",

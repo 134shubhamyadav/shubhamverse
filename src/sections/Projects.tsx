@@ -212,7 +212,7 @@ function ProjectsIndexTable({
                     href={p.links.live}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-0.5 rounded bg-[var(--fg)] px-2 py-1 font-mono text-[10.5px] font-medium text-[var(--bg)] transition-opacity hover:opacity-90"
+                    className="inline-flex items-center gap-0.5 rounded bg-[var(--accent)] px-2 py-1 font-mono text-[10.5px] font-medium text-[var(--accent-fg)] transition-all hover:brightness-110"
                   >
                     <span>Live</span>
                     <ArrowUpRight className="size-3" />
@@ -433,7 +433,7 @@ export function Projects({
                   onClick={() => setSelectedCategory(category)}
                   className={`relative inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-mono text-[11.5px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
-                      ? "text-[var(--bg)] font-medium"
+                      ? "text-[var(--accent-fg)] font-medium"
                       : "text-[var(--muted)] hover:text-[var(--fg)]"
                   }`}
                 >
@@ -441,13 +441,13 @@ export function Projects({
                     <motion.span
                       layoutId="projects-filter-pill"
                       transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-md bg-[var(--fg)]"
+                      className="absolute inset-0 rounded-md bg-[var(--accent)] shadow-sm"
                     />
                   )}
                   <span className="relative z-10">{category}</span>
                   <span
                     className={`relative z-10 text-[10px] tabular-nums ${
-                      active ? "text-[var(--bg)]/75" : "text-[var(--soft)]"
+                      active ? "text-[var(--accent-fg)]/80" : "text-[var(--soft)]"
                     }`}
                   >
                     {tabCounts[category]}
@@ -478,7 +478,7 @@ export function Projects({
                 onClick={() => setViewMode("showcase")}
                 className={`relative inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
                   viewMode === "showcase"
-                    ? "text-[var(--bg)] font-medium"
+                    ? "text-[var(--accent-fg)] font-medium"
                     : "text-[var(--muted)] hover:text-[var(--fg)]"
                 }`}
               >
@@ -486,7 +486,7 @@ export function Projects({
                   <motion.span
                     layoutId="projects-view-pill"
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded bg-[var(--fg)]"
+                    className="absolute inset-0 rounded bg-[var(--accent)]"
                   />
                 )}
                 <LayoutGrid className="relative z-10 size-3" />
@@ -497,7 +497,7 @@ export function Projects({
                 onClick={() => setViewMode("table")}
                 className={`relative inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
                   viewMode === "table"
-                    ? "text-[var(--bg)] font-medium"
+                    ? "text-[var(--accent-fg)] font-medium"
                     : "text-[var(--muted)] hover:text-[var(--fg)]"
                 }`}
               >
@@ -505,7 +505,7 @@ export function Projects({
                   <motion.span
                     layoutId="projects-view-pill"
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded bg-[var(--fg)]"
+                    className="absolute inset-0 rounded bg-[var(--accent)]"
                   />
                 )}
                 <Table2 className="relative z-10 size-3" />
@@ -616,7 +616,10 @@ export function Projects({
                         <div>
                           <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[var(--soft)]">
                             <span>
-                              0{idx + 1} · {project.domain}
+                              <span className="font-semibold text-[var(--accent)]">
+                                0{idx + 1}
+                              </span>{" "}
+                              · {project.domain}
                             </span>
                             <div className="flex items-center gap-2.5">
                               {typeof project.stars === "number" &&
@@ -778,7 +781,7 @@ export function Projects({
                                 href={project.links.live}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-md bg-[var(--fg)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--bg)] transition-opacity hover:opacity-90"
+                                className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--accent-fg)] shadow-sm transition-all hover:brightness-110"
                               >
                                 <span>Live Demo</span>
                                 <ArrowUpRight className="size-3" />

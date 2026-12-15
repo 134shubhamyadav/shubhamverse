@@ -25,6 +25,10 @@ import {
 } from "@/src/components/Icons";
 import { usePortfolio } from "@/src/context/PortfolioContext";
 import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
+import {
+  getOfflineFallbackReply,
+  matchLocalShubhReply,
+} from "@/src/lib/shubhLocalBot";
 import type { Project } from "@/src/config/site";
 
 interface ChatMessage {
@@ -484,9 +488,23 @@ export function PortfolioChatbot({
     };
 
     const baseMessages = overrideHistory ?? messages;
+
+    // Instant zero-token path for greetings, small talk & verified portfolio FAQs
+    const instantReply = matchLocalShubhReply(trimmed);
+    if (instantReply) {
+      setMessages([
+        ...baseMessages.filter((m) => !m.error),
+        userMsg,
+        { id: replyId, role: "model", text: instantReply },
+      ]);
+      setInput("");
+      return;
+    }
+
     const validHistory = baseMessages
       .filter((m) => !m.error && m.text.trim().length > 0)
-      .map((m) => ({ role: m.role, text: m.text }));
+      .slice(-5)
+      .map((m) => ({ role: m.role, text: m.text.slice(0, 600) }));
     const payload = [...validHistory, { role: "user" as const, text: trimmed }];
 
     setMessages([
@@ -534,6 +552,13 @@ export function PortfolioChatbot({
       });
 
       if (!res.ok) {
+        if (res.status === 404 || res.status === 503) {
+          const fallback = getOfflineFallbackReply(trimmed);
+          setMessages((prev) =>
+            prev.map((m) => (m.id === replyId ? { ...m, text: fallback } : m))
+          );
+          return;
+        }
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(data.error || `Request failed (${res.status})`);
       }
@@ -795,7 +820,7 @@ export function PortfolioChatbot({
                     if (isUser) {
                       return (
                         <div key={msg.id} className="flex justify-end">
-                          <div className="max-w-[84%] rounded-2xl rounded-br-md bg-[var(--fg)] px-4 py-2.5 text-[13.5px] leading-relaxed text-[var(--bg)]">
+                          <div className="max-w-[84%] rounded-2xl rounded-br-md bg-[var(--accent)] px-4 py-2.5 text-[13.5px] leading-relaxed text-[var(--accent-fg)] shadow-sm">
                             {msg.text}
                           </div>
                         </div>
@@ -1046,7 +1071,7 @@ export function PortfolioChatbot({
                     type="submit"
                     disabled={!input.trim()}
                     aria-label="Send message to Shubh"
-                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--fg)] text-[var(--bg)] transition-opacity hover:opacity-90 disabled:opacity-25 cursor-pointer"
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] transition-all hover:brightness-110 disabled:opacity-25 cursor-pointer"
                   >
                     <ArrowUp className="size-4" />
                   </button>
@@ -1058,13 +1083,13 @@ export function PortfolioChatbot({
       </AnimatePresence>
 
       {/* Clean Floating Shubh Text-Logo Launcher */}
-      <div className="no-print fixed right-4 bottom-4 sm:right-5 sm:bottom-5 z-50">
+      <div className="no-print fixed right-3 bottom-3 sm:right-5 sm:bottom-5 z-50">
         <button
           type="button"
           onClick={() => onToggle()}
           aria-expanded={open}
           aria-label={open ? "Close Shubh" : "Open Shubh — Ask Shubham"}
-          className="group inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--fg)] px-4 py-2 text-[var(--bg)] shadow-xl transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          className="group inline-flex h-11 items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--fg)] px-3.5 sm:px-4 text-[var(--bg)] shadow-xl transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
         >
           {open ? (
             <>
@@ -1074,7 +1099,7 @@ export function PortfolioChatbot({
           ) : (
             <ShubhTextLogo
               iconClassName="size-5"
-              textClassName="text-[15.5px]"
+              textClassName="text-[15px] sm:text-[15.5px]"
             />
           )}
         </button>

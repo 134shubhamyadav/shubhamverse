@@ -50,11 +50,12 @@ export function TechStack() {
 
   // Real counts computed directly from verified repositories & stack groups
   const chartOption = useMemo<EChartsCoreOption>(() => {
-    const fg = isDark ? "#f4f4f0" : "#111113";
-    const muted = isDark ? "#a1a1aa" : "#4b4b53";
-    const line = isDark ? "rgba(255,255,255,0.12)" : "rgba(17,17,19,0.12)";
-    const fill = isDark ? "rgba(244,244,240,0.16)" : "rgba(17,17,19,0.11)";
-    const tooltipBg = isDark ? "#0e0e11" : "#fbfaf7";
+    const fg = isDark ? "#f4f5f8" : "#111216";
+    const accent = isDark ? "#3b82f6" : "#2563eb";
+    const muted = isDark ? "#9fa6b4" : "#4b5160";
+    const line = isDark ? "rgba(255,255,255,0.11)" : "rgba(17,18,22,0.11)";
+    const fill = isDark ? "rgba(59,130,246,0.22)" : "rgba(37,99,235,0.15)";
+    const tooltipBg = isDark ? "#101218" : "#ffffff";
 
     if (chartMode === "radar") {
       const domainCounts = [
@@ -119,8 +120,8 @@ export function TechStack() {
               {
                 value: domainCounts.map((d) => d.count),
                 name: "Projects by Domain",
-                lineStyle: { color: fg, width: 1.6 },
-                itemStyle: { color: fg },
+                lineStyle: { color: accent, width: 2 },
+                itemStyle: { color: accent },
                 areaStyle: { color: fill },
               },
             ],
@@ -181,9 +182,9 @@ export function TechStack() {
           barWidth: 22,
           data: groupData.map((g) => g.count),
           itemStyle: {
-            color: fg,
-            borderRadius: [4, 4, 0, 0],
-            opacity: 0.85,
+            color: accent,
+            borderRadius: [5, 5, 0, 0],
+            opacity: 0.9,
           },
           emphasis: {
             itemStyle: { opacity: 1 },
@@ -215,7 +216,7 @@ export function TechStack() {
                     onClick={() => setActiveCategory(cat)}
                     className={`relative rounded-md px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
                       active
-                        ? "text-[var(--bg)]"
+                        ? "text-[var(--accent-fg)] font-medium"
                         : "text-[var(--muted)] hover:text-[var(--fg)]"
                     }`}
                   >
@@ -223,7 +224,7 @@ export function TechStack() {
                       <motion.span
                         layoutId="skills-filter-pill"
                         transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                        className="absolute inset-0 rounded-md bg-[var(--fg)]"
+                        className="absolute inset-0 rounded-md bg-[var(--accent)]"
                       />
                     )}
                     <span className="relative z-10">{cat}</span>
@@ -260,7 +261,7 @@ export function TechStack() {
                     onClick={() => setChartMode("radar")}
                     className={`relative rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
                       chartMode === "radar"
-                        ? "text-[var(--bg)] font-medium"
+                        ? "text-[var(--accent-fg)] font-medium"
                         : "text-[var(--muted)] hover:text-[var(--fg)]"
                     }`}
                   >
@@ -268,7 +269,7 @@ export function TechStack() {
                       <motion.span
                         layoutId="stack-chart-pill"
                         transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                        className="absolute inset-0 rounded bg-[var(--fg)]"
+                        className="absolute inset-0 rounded bg-[var(--accent)]"
                       />
                     )}
                     <span className="relative z-10">Domain Radar</span>
@@ -278,7 +279,7 @@ export function TechStack() {
                     onClick={() => setChartMode("bars")}
                     className={`relative rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
                       chartMode === "bars"
-                        ? "text-[var(--bg)] font-medium"
+                        ? "text-[var(--accent-fg)] font-medium"
                         : "text-[var(--muted)] hover:text-[var(--fg)]"
                     }`}
                   >
@@ -286,7 +287,7 @@ export function TechStack() {
                       <motion.span
                         layoutId="stack-chart-pill"
                         transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                        className="absolute inset-0 rounded bg-[var(--fg)]"
+                        className="absolute inset-0 rounded bg-[var(--accent)]"
                       />
                     )}
                     <span className="relative z-10">Layer Depth</span>
@@ -386,7 +387,7 @@ export function TechStack() {
                     <h3 className="font-serif text-[20px] text-[var(--fg)]">
                       {group.category}
                     </h3>
-                    <span className="font-mono text-[10.5px] text-[var(--soft)]">
+                    <span className="font-mono text-[10.5px] font-medium text-[var(--accent)]">
                       {String(group.items.length).padStart(2, "0")}
                     </span>
                   </div>
@@ -402,8 +403,8 @@ export function TechStack() {
                           }
                           className={`rounded-md border px-3 py-1.5 font-mono text-[12px] transition-colors duration-150 cursor-pointer ${
                             isSelected
-                              ? "border-[var(--fg)] bg-[var(--fg)] text-[var(--bg)] font-medium"
-                              : "border-[var(--line)] bg-[var(--chip)] text-[var(--fg)] hover:border-[var(--line-strong)]"
+                              ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)] font-medium shadow-sm"
+                              : "border-[var(--line)] bg-[var(--chip)] text-[var(--fg)] hover:border-[var(--accent)]/50"
                           }`}
                         >
                           {tech}
