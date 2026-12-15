@@ -15,6 +15,7 @@ import {
   InstagramIcon,
   LinkedInIcon,
   ShubhLogoIcon,
+  TwitterIcon,
 } from "@/src/components/Icons";
 import {
   BlurReveal,
@@ -161,6 +162,12 @@ export function Contact({
       icon: <LinkedInIcon className="size-4" />,
     },
     {
+      label: "X / Twitter",
+      handle: site.socials.twitterHandle,
+      href: site.socials.twitter,
+      icon: <TwitterIcon className="size-4" />,
+    },
+    {
       label: "Instagram",
       handle: site.socials.instagramHandle,
       href: site.socials.instagram,
@@ -246,8 +253,8 @@ export function Contact({
               </div>
             </div>
 
-            {/* 3 Social Cards */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {/* 4 Social Cards */}
+            <div className="grid grid-cols-2 gap-3">
               {socialCards.map((item) => (
                 <SpotlightCard
                   key={item.label}

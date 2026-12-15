@@ -98,6 +98,8 @@ export type PortfolioConfig = {
     githubHandle: string;
     linkedin: string;
     linkedinHandle: string;
+    twitter: string;
+    twitterHandle: string;
     instagram: string;
     instagramHandle: string;
   };
@@ -199,6 +201,8 @@ export const defaultSite: PortfolioConfig = {
     githubHandle: "@134shubhamyadav",
     linkedin: "https://linkedin.com/in/shubham-yadav-dev",
     linkedinHandle: "shubham-yadav-dev",
+    twitter: "https://x.com/134shubhamyadav",
+    twitterHandle: "@134shubhamyadav",
     instagram: "https://instagram.com/shubham.yadav.28",
     instagramHandle: "@shubham.yadav.28",
   },

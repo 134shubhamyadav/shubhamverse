@@ -4,7 +4,7 @@ import { defaultSite, type PortfolioConfig } from "@/src/config/site";
 export type RouteKey = "home" | "projects" | "background" | "skills" | "contact";
 export type ThemeMode = "dark" | "light";
 
-const STORAGE_KEY_CONFIG = "shubham_portfolio_config_v12";
+const STORAGE_KEY_CONFIG = "shubham_portfolio_config_v13";
 const STORAGE_KEY_THEME = "shubham_portfolio_theme_v3";
 
 interface PortfolioContextValue {

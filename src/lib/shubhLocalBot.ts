@@ -10,7 +10,7 @@ Rules:
 - Cite ONLY verified facts below. Never invent metrics, dates, or links. If unknown, direct visitors to shubhamyadavcodes@gmail.com or LinkedIn.
 
 Profile: Shubham Yadav | Full Stack Developer | Mumbai, Maharashtra, India (IST).
-Contact: shubhamyadavcodes@gmail.com | +91 8108748671 | Website: https://shubhamio.vercel.app | GitHub: https://github.com/134shubhamyadav | LinkedIn: https://linkedin.com/in/shubham-yadav-dev | Instagram: https://instagram.com/shubham.yadav.28
+Contact: shubhamyadavcodes@gmail.com | +91 8108748671 | Website: https://shubhamio.vercel.app | GitHub: https://github.com/134shubhamyadav | LinkedIn: https://linkedin.com/in/shubham-yadav-dev | X / Twitter: https://x.com/134shubhamyadav | Instagram: https://instagram.com/shubham.yadav.28
 Resume: Official PDF resume available directly via the Download PDF button in the Resume section or hero (file: Shubham_Yadav_Resume.pdf).
 Education: Bachelor of Engineering in Computer Engineering (third year), SMT Indira Gandhi College of Engineering, University of Mumbai, Navi Mumbai, Maharashtra (CGPA ~7.26, Expected 2028); HSC Mulund Vidya Mandir Jr College (54.17%, 2024); SSC NES High School Bhandup (86.20%, 2022).
 Leadership & Achievements:
@@ -274,14 +274,14 @@ export function matchLocalShubhReply(rawInput: string): string | null {
 
   // 15. Contact / Socials / Hiring / Location
   if (
-    /\b(contact|email|mail|phone|number|call|reach|hire|hiring|freelance|collaborat|available|availability|github|linkedin|instagram|social|location|where)\b/.test(
+    /\b(contact|email|mail|phone|number|call|reach|hire|hiring|freelance|collaborat|available|availability|github|linkedin|twitter|instagram|social|location|where)\b/.test(
       norm
     )
   ) {
     return `Shubham is based in **Mumbai, Maharashtra, India (IST)** and is open to SWE internships, freelance web/mobile builds, open-source collaborations, and hackathons.
 - **Email:** shubhamyadavcodes@gmail.com
 - **Phone:** +91 8108748671
-- **Links:** [shubhamio.vercel.app](https://shubhamio.vercel.app) · [LinkedIn](https://linkedin.com/in/shubham-yadav-dev) · [GitHub](https://github.com/134shubhamyadav)`;
+- **Links:** [shubhamio.vercel.app](https://shubhamio.vercel.app) · [LinkedIn](https://linkedin.com/in/shubham-yadav-dev) · [GitHub](https://github.com/134shubhamyadav) · [X / Twitter](https://x.com/134shubhamyadav)`;
   }
 
   // 16. Quote / Philosophy
