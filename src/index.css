@@ -228,6 +228,44 @@ a,
   will-change: transform;
 }
 
+@keyframes heroOrbitCw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes heroOrbitCcw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.hero-orbit-cw {
+  animation: heroOrbitCw 24s linear infinite;
+  will-change: transform;
+}
+
+.hero-orbit-ccw {
+  animation: heroOrbitCcw 32s linear infinite;
+  will-change: transform;
+}
+
+.hero-aura-a {
+  animation: chatOrbFloatA 12s ease-in-out infinite;
+  will-change: transform;
+}
+
+.hero-aura-b {
+  animation: chatOrbFloatB 16s ease-in-out infinite;
+  will-change: transform;
+}
+
 .grid-rows-7 {
   grid-template-rows: repeat(7, minmax(0, 1fr));
 }

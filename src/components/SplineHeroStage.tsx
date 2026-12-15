@@ -152,7 +152,7 @@ export function SplineHeroStage({ className = "" }: { className?: string }) {
     window.addEventListener("pointermove", onPointerMove, { passive: true });
 
     let rafId = 0;
-    const clock = new THREE.Clock();
+    const startTime = performance.now();
 
     const renderScene = (elapsed: number) => {
       current.x += (target.x - current.x) * 0.05;
@@ -188,7 +188,7 @@ export function SplineHeroStage({ className = "" }: { className?: string }) {
     } else {
       const animate = () => {
         if (visible) {
-          renderScene(clock.getElapsedTime());
+          renderScene((performance.now() - startTime) / 1000);
         }
         rafId = window.requestAnimationFrame(animate);
       };

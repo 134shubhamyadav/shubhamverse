@@ -53,8 +53,8 @@ export function Nav({ onOpenPalette }: { onOpenPalette: () => void }) {
         }`}
       >
         <Container
-          className={`flex items-center justify-between gap-6 transition-[height] duration-300 ${
-            scrolled ? "h-14" : "h-16"
+          className={`flex items-center justify-between gap-3 sm:gap-6 transition-[height,padding] duration-300 ${
+            scrolled ? "h-13 sm:h-14 px-3.5 sm:px-6" : "h-15 sm:h-16"
           }`}
         >
           {/* Zone 1: Brand Wordmark */}
@@ -64,12 +64,12 @@ export function Nav({ onOpenPalette }: { onOpenPalette: () => void }) {
               e.preventDefault();
               handleNavClick("home");
             }}
-            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 transition-opacity duration-150 hover:opacity-80"
+            className="inline-flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 transition-opacity duration-150 hover:opacity-80"
           >
             <span className="grid size-7 place-items-center rounded-md border border-[var(--line-strong)] bg-[var(--card)] font-mono text-[11px] font-medium text-[var(--fg)]">
               {site.initials}
             </span>
-            <span className="font-display text-[17px] font-semibold tracking-tight text-[var(--fg)]">
+            <span className="font-display text-[15.5px] sm:text-[17px] font-semibold tracking-tight text-[var(--fg)]">
               {site.name}
             </span>
           </a>
@@ -110,12 +110,12 @@ export function Nav({ onOpenPalette }: { onOpenPalette: () => void }) {
           </nav>
 
           {/* Zone 3: Circular-Ripple Theme Toggle + Search */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={handleThemeToggle}
               aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-              className="hidden md:inline-flex size-9 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--chip)] text-[var(--muted)] transition-all duration-150 hover:border-[var(--line-strong)] hover:text-[var(--fg)] active:scale-95 cursor-pointer"
+              className="inline-flex size-9 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--chip)] text-[var(--muted)] transition-all duration-150 hover:border-[var(--line-strong)] hover:text-[var(--fg)] active:scale-95 cursor-pointer"
             >
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span

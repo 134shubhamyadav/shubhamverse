@@ -4,7 +4,9 @@ import {
   ArrowUpRight,
   Check,
   Copy,
+  Download,
   FileText,
+  Loader2,
   Mail,
   Phone,
   Send,
@@ -16,6 +18,7 @@ import {
   LinkedInIcon,
   ShubhLogoIcon,
   TwitterIcon,
+  WhatsAppIcon,
 } from "@/src/components/Icons";
 import {
   BlurReveal,
@@ -25,6 +28,7 @@ import {
 } from "@/src/components/MotionPrimitives";
 import { usePortfolio } from "@/src/context/PortfolioContext";
 import { copyTextSafe } from "@/src/lib/clipboard";
+import { downloadVisitingCardPng } from "@/src/lib/visitingCardPng";
 
 const INQUIRY_SCOPES = [
   {
@@ -62,8 +66,9 @@ export function Contact({
   prefilledCollaboration?: { id: number; projectTitle: string; isDeveloping: boolean } | null;
   expanded?: boolean;
 }) {
-  const { site, showToast } = usePortfolio();
+  const { site, theme, showToast } = usePortfolio();
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [cardState, setCardState] = useState<"idle" | "generating" | "saved">("idle");
   const [scope, setScope] = useState<InquiryScope>("Internship");
   const [senderName, setSenderName] = useState("");
   const [senderEmail, setSenderEmail] = useState("");
@@ -99,6 +104,27 @@ export function Contact({
       showToast(`Direct email: ${site.email}`);
     }
   };
+
+  const handleDownloadVisitingCard = async () => {
+    if (cardState === "generating") return;
+    setCardState("generating");
+    const ok = await downloadVisitingCardPng(site, theme);
+    if (ok) {
+      setCardState("saved");
+      showToast("Downloaded Shubham_Yadav_Visiting_Card.png");
+      window.setTimeout(() => setCardState("idle"), 2400);
+    } else {
+      setCardState("idle");
+      showToast("Unable to generate visiting card PNG right now");
+    }
+  };
+
+  const whatsappDigits = site.phone.replace(/\D/g, "");
+  const whatsappMessage =
+    "Hey Shubham, I just saw your portfolio and would love to connect with you!";
+  const whatsappHref = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
+    whatsappMessage
+  )}`;
 
   const validateFields = (): boolean => {
     const next: { name?: string; email?: string; message?: string } = {};
@@ -241,13 +267,55 @@ export function Contact({
                       {site.phone}
                     </a>
                   </div>
+                  <span className="font-mono text-[11px] text-[var(--soft)]">
+                    {site.location}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    disabled={cardState === "generating"}
+                    onClick={() => void handleDownloadVisitingCard()}
+                    title="Download Visiting Card (PNG)"
+                    aria-label="Download Shubham Yadav Business Card PNG"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-strong)] bg-[var(--card)] px-3.5 py-2 font-mono text-[11.5px] font-medium text-[var(--fg)] transition-all duration-150 hover:border-[var(--accent)] hover:bg-[var(--hover)] active:scale-95 disabled:opacity-60 cursor-pointer"
+                  >
+                    {cardState === "generating" ? (
+                      <>
+                        <Loader2 className="size-3.5 animate-spin text-[var(--accent)]" />
+                        <span>Rendering Card...</span>
+                      </>
+                    ) : cardState === "saved" ? (
+                      <>
+                        <Check className="size-3.5 text-[var(--accent)]" />
+                        <span>Business Card Saved</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="size-3.5 text-[var(--accent)]" />
+                        <span>Business Card</span>
+                      </>
+                    )}
+                  </button>
+
+                  <a
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2 font-mono text-[11.5px] font-medium text-emerald-700 dark:text-emerald-300 transition-all duration-150 hover:border-emerald-500/60 hover:bg-emerald-500/18 active:scale-95"
+                  >
+                    <WhatsAppIcon className="size-3.5 shrink-0" />
+                    <span>WhatsApp</span>
+                  </a>
+
                   <button
                     type="button"
                     onClick={onOpenResume}
-                    className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--accent)] underline decoration-[var(--accent)]/40 underline-offset-4 hover:opacity-80 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--chip)] px-3.5 py-2 font-mono text-[11.5px] font-medium text-[var(--fg)] transition-all duration-150 hover:border-[var(--line-strong)] hover:bg-[var(--hover)] active:scale-95 cursor-pointer"
                   >
-                    <FileText className="size-3" />
-                    <span>View / Download Resume PDF</span>
+                    <FileText className="size-3.5 text-[var(--muted)]" />
+                    <span>Resume PDF</span>
                   </button>
                 </div>
               </div>
