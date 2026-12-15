@@ -18,7 +18,6 @@ import {
   TiltPreview,
 } from "@/src/components/MotionPrimitives";
 import { usePortfolio } from "@/src/context/PortfolioContext";
-import { formatOrdinal, usePortalViews } from "@/src/hooks/usePortalViews";
 import { copyTextSafe } from "@/src/lib/clipboard";
 import { downloadResumePdf } from "@/src/lib/resumePdf";
 
@@ -82,7 +81,6 @@ export function Hero({
   const [imgIndex, setImgIndex] = useState(0);
   const [avatarError, setAvatarError] = useState(false);
   const [mumbaiTime, setMumbaiTime] = useState("");
-  const { visitorNumber, totalViews, source, note } = usePortalViews();
   const enable3D = useEnableDesktop3D();
   const sectionRef = useRef<HTMLElement>(null);
 
@@ -186,60 +184,7 @@ export function Hero({
         <UnicornMeshCanvas />
       </div>
 
-      <Container className="relative z-10 pt-6 pb-14 sm:pt-8 sm:pb-16 lg:pt-9 lg:pb-20">
-        {/* Centered glassmorphism greeting pill (live visits only) */}
-        <div className="mb-8 flex min-h-[36px] justify-center sm:mb-10">
-          {source === "live" && visitorNumber !== null ? (
-            <motion.div
-              initial={{ opacity: 0, y: -8, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-              className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-[var(--line-strong)]/65 bg-[var(--card)]/78 px-4 py-1.5 text-[12.5px] text-[var(--muted)] shadow-[0_8px_28px_rgba(37,99,235,0.08)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.32)] ring-1 ring-inset ring-white/65 dark:ring-white/10 backdrop-blur-xl"
-            >
-              <span>
-                Hey, you&apos;re the{" "}
-                <span className="font-mono font-semibold text-[var(--accent)] tabular-nums">
-                  {formatOrdinal(visitorNumber)}
-                </span>{" "}
-                visitor
-              </span>
-              <span aria-hidden="true" className="text-[var(--soft)]">
-                ·
-              </span>
-              <span className="font-editorial italic text-[14.5px] text-[var(--fg)]">
-                {note}
-              </span>
-              {totalViews !== null && totalViews > visitorNumber && (
-                <>
-                  <span aria-hidden="true" className="text-[var(--soft)]">
-                    ·
-                  </span>
-                  <span className="font-mono text-[11px] text-[var(--soft)] tabular-nums">
-                    {totalViews.toLocaleString("en-US")} live visits
-                  </span>
-                </>
-              )}
-            </motion.div>
-          ) : (
-            <motion.div
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-[var(--line-strong)]/65 bg-[var(--card)]/78 px-4 py-1.5 text-[12.5px] text-[var(--muted)] ring-1 ring-inset ring-white/65 dark:ring-white/10 backdrop-blur-xl"
-            >
-              <span className="font-mono text-[11.5px] text-[var(--accent)] font-medium">
-                {site.location}
-              </span>
-              <span aria-hidden="true" className="text-[var(--soft)]">
-                ·
-              </span>
-              <span className="font-editorial italic text-[14.5px] text-[var(--fg)]">
-                Stay curious.
-              </span>
-            </motion.div>
-          )}
-        </div>
-
+      <Container className="relative z-10 pt-10 pb-14 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-20">
         {/* Asymmetric Split-Screen Hero */}
         <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12 lg:gap-10">
           {/* Left Column: Expressive Bricolage Grotesque Typography & Recruiter CTAs */}
