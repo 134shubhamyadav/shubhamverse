@@ -114,6 +114,34 @@ body {
   box-shadow: var(--shadow-card);
 }
 
+/* Native-feeling mobile tap and tactile card feedback */
+button,
+a,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.touch-card {
+  touch-action: manipulation;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.touch-card:active {
+  transform: scale(0.986);
+  border-color: var(--line-strong);
+}
+
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Smooth circular ripple View Transition for Light / Dark toggle */
 ::view-transition-old(root),
 ::view-transition-new(root) {

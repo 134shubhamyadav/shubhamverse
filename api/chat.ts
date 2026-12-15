@@ -1,6 +1,7 @@
 import {
   CHAT_MODE_HINTS,
   COMPACT_PORTFOLIO_SYSTEM_PROMPT,
+  PRIVATE_MENTOR_SYSTEM_PROMPT,
   matchLocalShubhReply,
 } from "../src/lib/shubhLocalBot";
 
@@ -61,9 +62,13 @@ function allowRequest(ip: string): boolean {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  let body: { messages?: unknown; mode?: unknown };
+  let body: { messages?: unknown; mode?: unknown; privateMode?: unknown };
   try {
-    body = (await request.json()) as { messages?: unknown; mode?: unknown };
+    body = (await request.json()) as {
+      messages?: unknown;
+      mode?: unknown;
+      privateMode?: unknown;
+    };
   } catch {
     return Response.json({ error: "Invalid request payload." }, { status: 400 });
   }
@@ -96,8 +101,14 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
+  const modeKey =
+    typeof body.mode === "string" && body.mode in CHAT_MODE_HINTS
+      ? body.mode
+      : "overview";
+  const privateMode = Boolean(body.privateMode) || modeKey === "mentor";
+
   // Zero-token fast path for greetings, small talk & verified portfolio FAQs
-  const instantReply = matchLocalShubhReply(lastMsg.text);
+  const instantReply = matchLocalShubhReply(lastMsg.text, { privateMode });
   if (instantReply) {
     return sseResponseFromText(instantReply);
   }
@@ -122,11 +133,10 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const modeKey =
-    typeof body.mode === "string" && body.mode in CHAT_MODE_HINTS
-      ? body.mode
-      : "overview";
-  const systemPrompt = `${COMPACT_PORTFOLIO_SYSTEM_PROMPT}\n${CHAT_MODE_HINTS[modeKey]}`;
+  const basePrompt = privateMode
+    ? PRIVATE_MENTOR_SYSTEM_PROMPT
+    : COMPACT_PORTFOLIO_SYSTEM_PROMPT;
+  const systemPrompt = `${basePrompt}\n${CHAT_MODE_HINTS[modeKey]}`;
 
   const groqMessages = [
     { role: "system", content: systemPrompt },
@@ -152,7 +162,7 @@ export async function POST(request: Request): Promise<Response> {
           messages: groqMessages,
           stream: true,
           temperature: 0.45,
-          max_tokens: 320,
+          max_tokens: 480,
         }),
         signal: controller.signal,
       }).finally(() => clearTimeout(timer));

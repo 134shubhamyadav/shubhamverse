@@ -10,6 +10,7 @@ import {
 import {
   CHAT_MODE_HINTS,
   COMPACT_PORTFOLIO_SYSTEM_PROMPT,
+  PRIVATE_MENTOR_SYSTEM_PROMPT,
   getOfflineFallbackReply,
   matchLocalShubhReply,
 } from "./src/lib/shubhLocalBot.ts";
@@ -133,7 +134,7 @@ async function streamFromGroq(
           messages,
           stream: true,
           temperature: 0.45,
-          max_tokens: 320,
+          max_tokens: 480,
         }),
         signal: controller.signal,
       }).finally(() => clearTimeout(timer));
@@ -712,7 +713,11 @@ async function startServer() {
   });
 
   app.post("/api/chat", async (req, res) => {
-    const body = req.body as { messages?: unknown; mode?: unknown };
+    const body = req.body as {
+      messages?: unknown;
+      mode?: unknown;
+      privateMode?: unknown;
+    };
     if (!Array.isArray(body?.messages) || body.messages.length === 0) {
       res.status(400).json({ error: "Please provide a message." });
       return;
@@ -722,7 +727,11 @@ async function startServer() {
       typeof body.mode === "string" && body.mode in CHAT_MODE_HINTS
         ? body.mode
         : "overview";
-    const systemInstruction = `${COMPACT_PORTFOLIO_SYSTEM_PROMPT}\n${CHAT_MODE_HINTS[modeKey]}`;
+    const privateMode = Boolean(body.privateMode) || modeKey === "mentor";
+    const basePrompt = privateMode
+      ? PRIVATE_MENTOR_SYSTEM_PROMPT
+      : COMPACT_PORTFOLIO_SYSTEM_PROMPT;
+    const systemInstruction = `${basePrompt}\n${CHAT_MODE_HINTS[modeKey]}`;
 
     const sanitized: ChatMessageInput[] = [];
     for (const item of body.messages.slice(-10)) {
@@ -749,7 +758,7 @@ async function startServer() {
     }
 
     // 1. Zero-token instant bot fast path (greetings, small talk, core portfolio FAQs)
-    const instantReply = matchLocalShubhReply(lastMsg.text);
+    const instantReply = matchLocalShubhReply(lastMsg.text, { privateMode });
     if (instantReply) {
       writeSseHeaders(res);
       res.write(`data: ${JSON.stringify({ text: instantReply })}\n\n`);
@@ -761,7 +770,7 @@ async function startServer() {
     // 2. Zero-token response cache for identical single-turn questions
     const cacheKey =
       normalized.length === 1
-        ? `${modeKey}:${lastMsg.text.toLowerCase().trim()}`
+        ? `${privateMode ? "priv" : "pub"}:${modeKey}:${lastMsg.text.toLowerCase().trim()}`
         : null;
     if (cacheKey) {
       const cached = getCachedChatReply(cacheKey);

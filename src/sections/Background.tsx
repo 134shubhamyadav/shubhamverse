@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Award, X } from "lucide-react";
+import { ArrowUpRight, Award, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Container, CornerMarks, SectionHeading } from "@/src/components/Layout";
 import { BlurReveal, SpotlightCard } from "@/src/components/MotionPrimitives";
 import { usePortfolio } from "@/src/context/PortfolioContext";
@@ -20,8 +20,36 @@ export function Background() {
   const { site } = usePortfolio();
   const [activeCertificate, setActiveCertificate] =
     useState<CertificateLightboxData | null>(null);
+  const [certDirection, setCertDirection] = useState<1 | -1>(1);
   const certDialogRef = useRef<HTMLDivElement>(null);
   const certCloseBtnRef = useRef<HTMLButtonElement>(null);
+
+  const allCertificates = useMemo<CertificateLightboxData[]>(
+    () =>
+      site.certificates
+        .filter((c) => Boolean(c.image))
+        .map((c) => ({
+          title: c.title,
+          issuer: c.issuer,
+          image: c.image!,
+          credentialId: c.credentialId,
+          issueDate: c.issueDate,
+        })),
+    [site.certificates]
+  );
+
+  const activeCertIndex = useMemo(() => {
+    if (!activeCertificate) return -1;
+    return allCertificates.findIndex((c) => c.image === activeCertificate.image);
+  }, [allCertificates, activeCertificate]);
+
+  const stepCertificate = (dir: 1 | -1) => {
+    if (allCertificates.length <= 1 || activeCertIndex < 0) return;
+    setCertDirection(dir);
+    const nextIdx =
+      (activeCertIndex + dir + allCertificates.length) % allCertificates.length;
+    setActiveCertificate(allCertificates[nextIdx]);
+  };
 
   useBodyScrollLock(Boolean(activeCertificate));
   useDialogA11y(
@@ -35,10 +63,12 @@ export function Background() {
     if (!activeCertificate) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setActiveCertificate(null);
+      if (e.key === "ArrowRight") stepCertificate(1);
+      if (e.key === "ArrowLeft") stepCertificate(-1);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeCertificate]);
+  }, [activeCertificate, activeCertIndex, allCertificates]);
 
   const internshipCerts = site.certificates.slice(0, 2);
   const cloudCerts = site.certificates.slice(2);
@@ -107,7 +137,7 @@ export function Background() {
                 delay={idx * 0.04}
                 className="h-full"
               >
-                <SpotlightCard className="surface-elevated relative flex h-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-7 transition-colors hover:border-[var(--line-strong)]">
+                <SpotlightCard className="surface-elevated touch-card relative flex h-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-7 transition-colors hover:border-[var(--line-strong)]">
                   <div>
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--soft)]">
@@ -266,7 +296,7 @@ export function Background() {
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {internshipCerts.map((cert, i) => (
                   <BlurReveal key={cert.id} delay={0.04 + i * 0.04} className="h-full">
-                    <SpotlightCard className="surface-elevated flex h-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 sm:p-6 transition-colors hover:border-[var(--line-strong)]">
+                    <SpotlightCard className="surface-elevated touch-card flex h-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 sm:p-6 transition-colors hover:border-[var(--line-strong)]">
                       <div className="grid h-full grid-cols-1 items-center gap-5 sm:grid-cols-12">
                         <div className="sm:col-span-7 flex h-full flex-col justify-between">
                           <div>
@@ -333,7 +363,7 @@ export function Background() {
               <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
                 {cloudCerts.map((cert, i) => (
                   <BlurReveal key={cert.id} delay={0.08 + i * 0.04} className="h-full">
-                    <SpotlightCard className="surface-elevated flex h-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 sm:p-6 transition-colors hover:border-[var(--line-strong)]">
+                    <SpotlightCard className="surface-elevated touch-card flex h-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 sm:p-6 transition-colors hover:border-[var(--line-strong)]">
                       <div>
                         {cert.image && (
                           <button
@@ -450,13 +480,82 @@ export function Background() {
                       </button>
                     </div>
                   </div>
-                  <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-[var(--chip)] p-3 sm:p-5">
-                    <img
-                      src={activeCertificate.image}
-                      alt={activeCertificate.title}
-                      className="max-h-[76vh] w-auto max-w-full rounded-lg object-contain shadow-lg"
-                    />
+                  <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[var(--chip)] p-3 sm:p-5">
+                    {allCertificates.length > 1 && activeCertIndex >= 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => stepCertificate(-1)}
+                          aria-label="Previous certificate"
+                          className="absolute left-2.5 sm:left-4 z-20 inline-flex size-9 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--bg)]/88 text-[var(--fg)] shadow-md backdrop-blur-md transition-transform hover:scale-105 active:scale-90 cursor-pointer"
+                        >
+                          <ChevronLeft className="size-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => stepCertificate(1)}
+                          aria-label="Next certificate"
+                          className="absolute right-2.5 sm:right-4 z-20 inline-flex size-9 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--bg)]/88 text-[var(--fg)] shadow-md backdrop-blur-md transition-transform hover:scale-105 active:scale-90 cursor-pointer"
+                        >
+                          <ChevronRight className="size-4" />
+                        </button>
+                      </>
+                    )}
+                    <AnimatePresence mode="wait" custom={certDirection}>
+                      <motion.div
+                        key={activeCertificate.image}
+                        custom={certDirection}
+                        drag={allCertificates.length > 1 && activeCertIndex >= 0 ? "x" : false}
+                        dragConstraints={{ left: 0, right: 0 }}
+                        dragElastic={0.3}
+                        onDragEnd={(_event, info) => {
+                          if (info.offset.x < -52 || info.velocity.x < -300) {
+                            stepCertificate(1);
+                          } else if (info.offset.x > 52 || info.velocity.x > 300) {
+                            stepCertificate(-1);
+                          }
+                        }}
+                        initial={{ opacity: 0, x: certDirection * 36 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: certDirection * -36 }}
+                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                        className="flex max-h-full max-w-full items-center justify-center cursor-grab active:cursor-grabbing"
+                      >
+                        <img
+                          src={activeCertificate.image}
+                          alt={activeCertificate.title}
+                          draggable={false}
+                          className="max-h-[70vh] w-auto max-w-full rounded-lg object-contain shadow-lg select-none"
+                        />
+                      </motion.div>
+                    </AnimatePresence>
                   </div>
+                  {allCertificates.length > 1 && activeCertIndex >= 0 && (
+                    <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--card)] px-5 py-2.5">
+                      <span className="font-mono text-[10.5px] tabular-nums text-[var(--soft)]">
+                        {String(activeCertIndex + 1).padStart(2, "0")} /{" "}
+                        {String(allCertificates.length).padStart(2, "0")} · Swipe or use arrow keys
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {allCertificates.map((cert, idx) => (
+                          <button
+                            key={cert.image}
+                            type="button"
+                            onClick={() => {
+                              setCertDirection(idx >= activeCertIndex ? 1 : -1);
+                              setActiveCertificate(cert);
+                            }}
+                            aria-label={`View ${cert.title}`}
+                            className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                              idx === activeCertIndex
+                                ? "w-5 bg-[var(--accent)]"
+                                : "w-1.5 bg-[var(--line-strong)] hover:bg-[var(--muted)]"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </motion.div>
               </motion.div>
             )}

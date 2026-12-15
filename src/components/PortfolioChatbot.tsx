@@ -7,7 +7,9 @@ import {
   Check,
   ChevronRight,
   Copy,
+  Database,
   FileText,
+  Lock,
   Mail,
   Maximize2,
   Mic,
@@ -25,6 +27,7 @@ import {
   ShubhTextLogo,
 } from "@/src/components/Icons";
 import { ChatAmbientBackdrop } from "@/src/components/ChatAmbientBackdrop";
+import { KnowledgeBaseModal } from "@/src/components/KnowledgeBaseModal";
 import { usePortfolio } from "@/src/context/PortfolioContext";
 import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
 import { useDialogA11y } from "@/src/hooks/useDialogA11y";
@@ -63,12 +66,13 @@ interface SpeechRecognitionLike {
   stop: () => void;
 }
 
-type PromptTopic = "overview" | "projects" | "recruiter";
+type PromptTopic = "overview" | "projects" | "recruiter" | "mentor";
 
 const PROMPT_TOPICS: Array<{ id: PromptTopic; label: string }> = [
   { id: "overview", label: "Overview" },
   { id: "projects", label: "Projects" },
   { id: "recruiter", label: "Recruiter" },
+  { id: "mentor", label: "Mentor" },
 ];
 
 const SUGGESTED_BY_TOPIC: Record<PromptTopic, string[]> = {
@@ -86,9 +90,15 @@ const SUGGESTED_BY_TOPIC: Record<PromptTopic, string[]> = {
   ],
   recruiter: [
     "Tell me about his internship experience.",
-    "Has he worked on Android development?",
+    "What about Observability Hackathon 2026?",
     "What is his education and CGPA?",
     "Where can I download his resume?",
+  ],
+  mentor: [
+    "What are Shubh's active learning gaps?",
+    "Show the knowledge verification report.",
+    "Audit my career direction honestly.",
+    "Quiz me on independent React & REST APIs.",
   ],
 };
 
@@ -389,6 +399,15 @@ export function PortfolioChatbot({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [topic, setTopic] = useState<PromptTopic>("overview");
   const [expanded, setExpanded] = useState(false);
+  const [privateMode, setPrivateMode] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return sessionStorage.getItem("shubh_private_mode") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [kbOpen, setKbOpen] = useState(false);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [listening, setListening] = useState(false);
@@ -403,6 +422,38 @@ export function PortfolioChatbot({
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const lastConsumedRef = useRef<number | null>(null);
   const isNearBottomRef = useRef(true);
+  const logoTapRef = useRef<{ count: number; ts: number }>({ count: 0, ts: 0 });
+
+  const setPrivateModePersisted = (next: boolean) => {
+    setPrivateMode(next);
+    if (!next) {
+      setKbOpen(false);
+      setTopic((prev) => (prev === "mentor" ? "overview" : prev));
+    }
+    try {
+      if (next) {
+        sessionStorage.setItem("shubh_private_mode", "1");
+      } else {
+        sessionStorage.removeItem("shubh_private_mode");
+      }
+    } catch {
+      // ignore storage restrictions
+    }
+  };
+
+  const handleHeaderLogoTap = () => {
+    const now = Date.now();
+    if (now - logoTapRef.current.ts < 650) {
+      logoTapRef.current.count += 1;
+    } else {
+      logoTapRef.current.count = 1;
+    }
+    logoTapRef.current.ts = now;
+    if (logoTapRef.current.count >= 3) {
+      logoTapRef.current.count = 0;
+      setPrivateModePersisted(!privateMode);
+    }
+  };
 
   const voiceSupported = useMemo(() => {
     if (typeof window === "undefined") return false;
@@ -437,13 +488,17 @@ export function PortfolioChatbot({
   }, [open, queuedPrompt, streaming]);
 
   useEffect(() => {
-    if (!open || expanded) return;
+    if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onToggle(false);
+      if (e.key === "Escape" && !expanded) onToggle(false);
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPrivateModePersisted(!privateMode);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, expanded, onToggle]);
+  }, [open, expanded, onToggle, privateMode]);
 
   const scrollToBottom = (smooth = false) => {
     const el = listRef.current;
@@ -545,6 +600,30 @@ export function PortfolioChatbot({
       setListening(false);
     }
 
+    const lowerCmd = trimmed.toLowerCase();
+    if (lowerCmd === "/shubh" || lowerCmd === "/mentor" || lowerCmd === "/kb") {
+      setPrivateModePersisted(true);
+      if (lowerCmd === "/mentor") setTopic("mentor");
+      if (lowerCmd === "/kb") setKbOpen(true);
+      setInput("");
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `m-${Date.now()}`,
+          role: "model",
+          text: "**Private SHUBH AI Mode unlocked** for this session. You now have access to the **Mentor** tab, personal learning-gap coaching, and the **KB** viewer/JSON export in the header. Type `/lock` or tap the lock icon anytime to return to public recruiter mode.",
+        },
+      ]);
+      return;
+    }
+
+    if (lowerCmd === "/lock") {
+      setPrivateModePersisted(false);
+      setInput("");
+      setMessages([]);
+      return;
+    }
+
     isNearBottomRef.current = true;
     setShowScrollDown(false);
     setLastPrompt(trimmed);
@@ -563,7 +642,7 @@ export function PortfolioChatbot({
     const baseMessages = overrideHistory ?? messages;
 
     // Instant zero-token path for greetings, small talk & verified portfolio FAQs
-    const instantReply = matchLocalShubhReply(trimmed);
+    const instantReply = matchLocalShubhReply(trimmed, { privateMode });
     if (instantReply) {
       setMessages([
         ...baseMessages.filter((m) => !m.error),
@@ -620,7 +699,11 @@ export function PortfolioChatbot({
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: payload, mode: "overview" }),
+        body: JSON.stringify({
+          messages: payload,
+          mode: topic === "projects" ? "technical" : topic,
+          privateMode,
+        }),
         signal: controller.signal,
       });
 
@@ -787,7 +870,10 @@ export function PortfolioChatbot({
 
             {/* Frosted Single-Row Header */}
             <header className="relative z-10 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--card)]/78 px-4 backdrop-blur-xl sm:px-5">
-              <div className="flex min-w-0 items-center gap-2.5 text-[var(--fg)]">
+              <div
+                onClick={handleHeaderLogoTap}
+                className="flex min-w-0 items-center gap-2.5 text-[var(--fg)] select-none"
+              >
                 <ShubhTextLogo
                   iconClassName="size-5"
                   textClassName="text-[17px]"
@@ -797,11 +883,36 @@ export function PortfolioChatbot({
                   className="h-3.5 w-px bg-[var(--line-strong)]"
                 />
                 <span className="truncate font-mono text-[11px] text-[var(--soft)]">
-                  Ask Shubham
+                  {privateMode ? "Private SHUBH AI" : "Ask Shubham"}
                 </span>
               </div>
 
               <div className="flex shrink-0 items-center gap-1">
+                {privateMode && (
+                  <>
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.92 }}
+                      onClick={() => setKbOpen(true)}
+                      title="Open SHUBH AI Knowledge Base"
+                      aria-label="Open SHUBH AI Knowledge Base"
+                      className="inline-flex h-8 items-center gap-1 rounded-lg px-2 font-mono text-[10.5px] text-[var(--accent)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
+                    >
+                      <Database className="size-3.5" />
+                      <span>KB</span>
+                    </motion.button>
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.92 }}
+                      onClick={() => setPrivateModePersisted(false)}
+                      title="Lock Private Mode (return to public recruiter view)"
+                      aria-label="Lock Private Mode"
+                      className="inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
+                    >
+                      <Lock className="size-3.5" />
+                    </motion.button>
+                  </>
+                )}
                 {messages.length > 0 && (
                   <motion.button
                     type="button"
@@ -890,7 +1001,9 @@ export function PortfolioChatbot({
                       aria-label="Suggested question topics"
                       className="inline-flex items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--card)]/75 p-1 backdrop-blur-md"
                     >
-                      {PROMPT_TOPICS.map((tab) => {
+                      {PROMPT_TOPICS.filter(
+                        (tab) => privateMode || tab.id !== "mentor"
+                      ).map((tab) => {
                         const isActive = topic === tab.id;
                         return (
                           <button
@@ -1377,6 +1490,8 @@ export function PortfolioChatbot({
           </AnimatePresence>
         </motion.button>
       </div>
+
+      <KnowledgeBaseModal open={kbOpen} onClose={() => setKbOpen(false)} />
     </>
   );
 }
