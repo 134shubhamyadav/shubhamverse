@@ -862,7 +862,7 @@ export function PortfolioChatbot({
             className={`no-print fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-[0_28px_80px_-24px_rgba(16,17,20,0.45)] transition-[width,height,top,right,bottom,left,max-width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
               expanded
                 ? "inset-x-4 top-[4.5vh] mx-auto h-[min(760px,90vh)] max-w-2xl"
-                : "right-3 bottom-[4.75rem] sm:right-5 sm:bottom-20 h-[min(640px,82vh)] w-[min(436px,calc(100vw-1.5rem))]"
+                : "right-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:right-5 md:bottom-20 h-[min(640px,calc(100dvh-6rem))] md:h-[min(640px,82vh)] w-[min(436px,calc(100vw-1.5rem))]"
             }`}
           >
             {/* Animated Kinetic Ambient Backdrop */}
@@ -1441,8 +1441,8 @@ export function PortfolioChatbot({
         )}
       </AnimatePresence>
 
-      {/* Tactile Floating Shubh Text-Logo Launcher */}
-      <div className="no-print fixed right-3 bottom-3 sm:right-5 sm:bottom-5 z-50">
+      {/* Tactile Floating Shubh Text-Logo Launcher (desktop only; mobile uses unified MobileDock) */}
+      <div className="no-print hidden md:block fixed right-5 bottom-5 z-50">
         <motion.button
           type="button"
           whileHover={{ scale: 1.03 }}

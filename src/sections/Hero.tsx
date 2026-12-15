@@ -172,13 +172,14 @@ export function Hero({
       aria-label="Introduction"
       className="relative overflow-x-clip"
     >
-      {/* Interactive refractive light-mesh backdrop */}
+      {/* Interactive refractive light-mesh backdrop spanning full hero on mobile & desktop */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[760px] overflow-hidden"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
         style={{
-          maskImage: "linear-gradient(to bottom, black 62%, transparent 100%)",
-          WebkitMaskImage: "linear-gradient(to bottom, black 62%, transparent 100%)",
+          maskImage: "linear-gradient(to bottom, black 78%, transparent 100%)",
+          WebkitMaskImage:
+            "linear-gradient(to bottom, black 78%, transparent 100%)",
         }}
       >
         <UnicornMeshCanvas />
@@ -303,20 +304,51 @@ export function Hero({
             <div className="surface-elevated relative flex h-full min-h-[390px] sm:min-h-[460px] lg:min-h-[490px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)]/85 p-6 sm:p-8 backdrop-blur-md">
               <CornerMarks />
 
-              {/* Lightweight CSS halo on mobile/reduced-motion; Spline 3D stage on capable desktop */}
+              {/* Studio glow + kinetic orbital animation on mobile / Three.js 3D stage on desktop */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0"
                 style={{
                   background:
-                    "radial-gradient(circle at 50% 48%, var(--accent-soft) 0%, transparent 66%)",
+                    "radial-gradient(circle at 50% 48%, var(--accent-soft) 0%, transparent 68%)",
                 }}
               />
-              {enable3D && (
+              {enable3D ? (
                 <div className="absolute inset-0 opacity-90">
                   <Suspense fallback={null}>
                     <SplineHeroStage />
                   </Suspense>
+                </div>
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 overflow-hidden"
+                >
+                  <div
+                    className="hero-aura-a absolute -top-16 -right-12 h-56 w-56 rounded-full blur-3xl"
+                    style={{
+                      background:
+                        "radial-gradient(circle, var(--accent-glow) 0%, transparent 72%)",
+                    }}
+                  />
+                  <div
+                    className="hero-aura-b absolute -bottom-16 -left-12 h-56 w-56 rounded-full blur-3xl"
+                    style={{
+                      background:
+                        "radial-gradient(circle, var(--accent-soft) 0%, transparent 72%)",
+                    }}
+                  />
+                  <div className="bg-dot-matrix absolute inset-0 opacity-[0.28]" />
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="hero-orbit-cw relative h-[320px] w-[320px] rounded-full border border-[var(--accent)]/25">
+                      <span className="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rounded-full bg-[var(--accent)] shadow-[0_0_16px_var(--accent)]" />
+                    </div>
+                  </div>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="hero-orbit-ccw relative h-[250px] w-[250px] rounded-full border border-dashed border-[var(--line-strong)]/60">
+                      <span className="absolute -bottom-1 left-1/2 size-2 -translate-x-1/2 rounded-full bg-[var(--accent)]/85 shadow-[0_0_10px_var(--accent)]" />
+                    </div>
+                  </div>
                 </div>
               )}
 

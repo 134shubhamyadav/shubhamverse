@@ -67,7 +67,7 @@ function PortfolioShell() {
   }, []);
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[var(--bg)] pb-16 text-[var(--fg)] md:pb-0">
+    <div className="relative min-h-screen overflow-x-clip bg-[var(--bg)] pb-20 text-[var(--fg)] md:pb-0">
       {/* Subtle architectural container rails & tactile paper grain */}
       <div
         aria-hidden="true"
@@ -169,7 +169,10 @@ function PortfolioShell() {
         onConsumedPrompt={() => setQueuedPrompt(null)}
       />
 
-      <MobileDock />
+      <MobileDock
+        chatOpen={chatOpen}
+        onToggleChat={() => setChatOpen((prev) => !prev)}
+      />
 
       <AnimatePresence>
         {toast && (
@@ -180,7 +183,7 @@ function PortfolioShell() {
             transition={{ duration: 0.16 }}
             role="status"
             aria-live="polite"
-            className="no-print fixed left-4 bottom-16 md:left-5 md:bottom-5 z-50 rounded-lg border border-[var(--accent)]/40 bg-[var(--fg)] px-4 py-2 font-mono text-[11.5px] font-medium text-[var(--bg)] shadow-lg"
+            className="no-print fixed left-4 bottom-20 md:left-5 md:bottom-5 z-50 rounded-lg border border-[var(--accent)]/40 bg-[var(--fg)] px-4 py-2 font-mono text-[11.5px] font-medium text-[var(--bg)] shadow-lg"
           >
             {toast}
           </motion.div>
