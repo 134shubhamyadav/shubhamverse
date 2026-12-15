@@ -426,6 +426,34 @@ export function CustomizeDrawer({
                   </div>
                   <div>
                     <label
+                      htmlFor="edit-twitter"
+                      className="mb-1.5 block text-[12px] text-[var(--muted)]"
+                    >
+                      X / Twitter
+                    </label>
+                    <input
+                      id="edit-twitter"
+                      type="url"
+                      value={site.socials.twitter}
+                      onChange={(e) => {
+                        const url = e.target.value;
+                        const match = url.match(/(?:x\.com|twitter\.com)\/([^/?#]+)/i);
+                        updateSite((prev) => ({
+                          ...prev,
+                          socials: {
+                            ...prev.socials,
+                            twitter: url,
+                            twitterHandle: match?.[1]
+                              ? `@${match[1]}`
+                              : prev.socials.twitterHandle,
+                          },
+                        }));
+                      }}
+                      className="w-full rounded-md border border-[var(--line)] bg-[var(--chip)] px-3 py-2 font-mono text-[12px] text-[var(--fg)] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
                       htmlFor="edit-instagram"
                       className="mb-1.5 block text-[12px] text-[var(--muted)]"
                     >

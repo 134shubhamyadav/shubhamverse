@@ -100,7 +100,7 @@ export function Footer() {
 
           {/* External Channels & Back to Top */}
           <div className="flex flex-wrap items-center justify-between gap-4 md:col-span-3 md:flex-col md:items-end">
-            <div className="flex items-center gap-4 font-mono text-[11.5px] text-[var(--muted)]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 md:justify-end font-mono text-[11.5px] text-[var(--muted)]">
               <a
                 href={site.socials.github}
                 target="_blank"
@@ -117,6 +117,15 @@ export function Footer() {
                 className="inline-flex items-center gap-0.5 transition-colors hover:text-[var(--fg)]"
               >
                 <span>LinkedIn</span>
+                <ArrowUpRight className="size-3" />
+              </a>
+              <a
+                href={site.socials.twitter}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-0.5 transition-colors hover:text-[var(--fg)]"
+              >
+                <span>X / Twitter</span>
                 <ArrowUpRight className="size-3" />
               </a>
               <a

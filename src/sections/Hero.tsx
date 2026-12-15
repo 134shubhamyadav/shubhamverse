@@ -3,7 +3,12 @@ import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
 import { ArrowDownRight, Download, FileText, Mail, RotateCw } from "lucide-react";
 import { Container, CornerMarks } from "@/src/components/Layout";
 import { UnicornMeshCanvas } from "@/src/components/UnicornMeshCanvas";
-import { GitHubIcon, InstagramIcon, LinkedInIcon } from "@/src/components/Icons";
+import {
+  GitHubIcon,
+  InstagramIcon,
+  LinkedInIcon,
+  TwitterIcon,
+} from "@/src/components/Icons";
 import {
   Magnetic,
   RollingMetric,
@@ -441,6 +446,15 @@ export function Hero({
                           className="transition-colors hover:text-[var(--accent)]"
                         >
                           <LinkedInIcon className="size-3.5" />
+                        </a>
+                        <a
+                          href={site.socials.twitter}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="X (Twitter)"
+                          className="transition-colors hover:text-[var(--accent)]"
+                        >
+                          <TwitterIcon className="size-3.5" />
                         </a>
                         <a
                           href={site.socials.instagram}
