@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   ArrowUpRight,
   Check,
@@ -11,13 +12,13 @@ import {
   FileText,
   Lock,
   Mail,
-  Maximize2,
   Mic,
   MicOff,
-  Minimize2,
+  Moon,
   RefreshCw,
   RotateCcw,
   Square,
+  Sun,
   X,
 } from "lucide-react";
 import {
@@ -392,10 +393,9 @@ export function PortfolioChatbot({
   queuedPrompt?: { id: number; text: string } | null;
   onConsumedPrompt?: () => void;
 }) {
-  const { site, navigate } = usePortfolio();
+  const { site, navigate, theme, toggleTheme } = usePortfolio();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [topic, setTopic] = useState<PromptTopic>("overview");
-  const [expanded, setExpanded] = useState(false);
   const [privateMode, setPrivateMode] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     try {
@@ -458,14 +458,9 @@ export function PortfolioChatbot({
     return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
   }, []);
 
-  // Lock background scrolling and trap focus when expanded into studio modal
-  useBodyScrollLock(open && expanded);
-  useDialogA11y(
-    open && expanded,
-    dialogRef,
-    () => setExpanded(false),
-    textareaRef
-  );
+  // Lock background scrolling and trap focus while dedicated Shubh AI screen is open
+  useBodyScrollLock(open);
+  useDialogA11y(open, dialogRef, () => onToggle(false), textareaRef);
 
   useEffect(() => {
     if (open) {
@@ -474,7 +469,7 @@ export function PortfolioChatbot({
       recognitionRef.current.stop();
       setListening(false);
     }
-  }, [open, expanded]);
+  }, [open]);
 
   useEffect(() => {
     if (!open || !queuedPrompt || streaming) return;
@@ -487,7 +482,6 @@ export function PortfolioChatbot({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !expanded) onToggle(false);
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPrivateModePersisted(!privateMode);
@@ -495,7 +489,7 @@ export function PortfolioChatbot({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, expanded, onToggle, privateMode]);
+  }, [open, privateMode]);
 
   const scrollToBottom = (smooth = false) => {
     const el = listRef.current;
@@ -910,128 +904,132 @@ export function PortfolioChatbot({
 
   return (
     <>
-      {/* Dimmed backdrop when expanded into studio view */}
-      <AnimatePresence>
-        {open && expanded && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            onClick={() => setExpanded(false)}
-            className="no-print fixed inset-0 z-40 bg-black/55 backdrop-blur-md"
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Atmospheric Kinetic Assistant Surface: Shubh / Ask Shubham */}
+      {/* Dedicated Full-Viewport Shubh AI Studio Screen */}
       <AnimatePresence>
         {open && (
           <motion.section
             ref={dialogRef}
-            initial={{ opacity: 0, y: 18, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 14, scale: 0.97 }}
-            transition={{
-              type: "spring",
-              stiffness: 380,
-              damping: 32,
-              mass: 0.85,
-            }}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             role="dialog"
-            aria-modal={expanded}
-            aria-label="Shubh: Ask Shubham Portfolio Assistant"
+            aria-modal="true"
+            aria-label="Shubh AI: Ask Shubham Portfolio Assistant"
             data-lenis-prevent
             onWheel={(e) => e.stopPropagation()}
-            className={`no-print fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-[0_28px_80px_-24px_rgba(16,17,20,0.45)] transition-[width,height,top,right,bottom,left,max-width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-              expanded
-                ? "inset-x-4 top-[4.5vh] mx-auto h-[min(760px,90vh)] max-w-2xl"
-                : "right-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:right-5 md:bottom-20 h-[min(640px,calc(100dvh-6rem))] md:h-[min(640px,82vh)] w-[min(436px,calc(100vw-1.5rem))]"
-            }`}
+            className="no-print fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--bg)]"
           >
             {/* Animated Kinetic Ambient Backdrop */}
             <ChatAmbientBackdrop active={streaming} listening={listening} />
 
-            {/* Frosted Single-Row Header */}
-            <header className="relative z-10 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--card)]/78 px-4 backdrop-blur-xl sm:px-5">
-              <div
-                onClick={handleHeaderLogoTap}
-                className="flex min-w-0 items-center gap-2.5 text-[var(--fg)] select-none"
-              >
-                <ShubhTextLogo
-                  iconClassName="size-5"
-                  textClassName="text-[17px]"
-                />
-                <span
-                  aria-hidden="true"
-                  className="h-3.5 w-px bg-[var(--line-strong)]"
-                />
-                <span className="truncate font-mono text-[11px] text-[var(--soft)]">
-                  {privateMode ? "Private SHUBH AI" : "Ask Shubham"}
-                </span>
-              </div>
+            {/* Full-Width Frosted Studio Header */}
+            <header className="relative z-10 shrink-0 border-b border-[var(--line)] bg-[var(--card)]/82 backdrop-blur-xl">
+              <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-3 px-4 sm:h-15 sm:px-6">
+                <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    onClick={() => onToggle(false)}
+                    aria-label="Back to portfolio"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)]/80 px-2.5 font-mono text-[11px] font-medium text-[var(--fg)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--hover)] cursor-pointer"
+                  >
+                    <ArrowLeft className="size-3.5" />
+                    <span>Back</span>
+                  </motion.button>
 
-              <div className="flex shrink-0 items-center gap-1">
-                {privateMode && (
-                  <>
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-px bg-[var(--line-strong)]"
+                  />
+
+                  <div
+                    onClick={handleHeaderLogoTap}
+                    className="flex min-w-0 items-center gap-2 text-[var(--fg)] select-none"
+                  >
+                    <ShubhTextLogo
+                      iconClassName="size-5"
+                      textClassName="text-[17px]"
+                    />
+                    <span className="hidden sm:inline font-mono text-[11px] text-[var(--soft)]">
+                      {privateMode ? "Private SHUBH AI" : "Ask Shubham"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1">
+                  {privateMode && (
+                    <>
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.92 }}
+                        onClick={() => setKbOpen(true)}
+                        title="Open SHUBH AI Knowledge Base"
+                        aria-label="Open SHUBH AI Knowledge Base"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg px-2 font-mono text-[10.5px] text-[var(--accent)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
+                      >
+                        <Database className="size-3.5" />
+                        <span>KB</span>
+                      </motion.button>
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.92 }}
+                        onClick={() => setPrivateModePersisted(false)}
+                        title="Lock Private Mode (return to public recruiter view)"
+                        aria-label="Lock Private Mode"
+                        className="inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
+                      >
+                        <Lock className="size-3.5" />
+                      </motion.button>
+                    </>
+                  )}
+                  {messages.length > 0 && (
                     <motion.button
                       type="button"
                       whileTap={{ scale: 0.92 }}
-                      onClick={() => setKbOpen(true)}
-                      title="Open SHUBH AI Knowledge Base"
-                      aria-label="Open SHUBH AI Knowledge Base"
-                      className="inline-flex h-8 items-center gap-1 rounded-lg px-2 font-mono text-[10.5px] text-[var(--accent)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
+                      onClick={handleReset}
+                      title="New conversation"
+                      aria-label="New conversation"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 font-mono text-[11px] text-[var(--muted)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
                     >
-                      <Database className="size-3.5" />
-                      <span>KB</span>
+                      <RotateCcw className="size-3.5" />
+                      <span className="hidden sm:inline">New chat</span>
                     </motion.button>
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.92 }}
-                      onClick={() => setPrivateModePersisted(false)}
-                      title="Lock Private Mode (return to public recruiter view)"
-                      aria-label="Lock Private Mode"
-                      className="inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
-                    >
-                      <Lock className="size-3.5" />
-                    </motion.button>
-                  </>
-                )}
-                {messages.length > 0 && (
+                  )}
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.92 }}
-                    onClick={handleReset}
-                    title="New conversation"
-                    aria-label="New conversation"
+                    onClick={(e) =>
+                      toggleTheme({ x: e.clientX, y: e.clientY })
+                    }
+                    title={
+                      theme === "dark"
+                        ? "Switch to light theme"
+                        : "Switch to dark theme"
+                    }
+                    aria-label={
+                      theme === "dark"
+                        ? "Switch to light theme"
+                        : "Switch to dark theme"
+                    }
                     className="inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
                   >
-                    <RotateCcw className="size-3.5" />
+                    {theme === "dark" ? (
+                      <Sun className="size-3.5" />
+                    ) : (
+                      <Moon className="size-3.5" />
+                    )}
                   </motion.button>
-                )}
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.92 }}
-                  onClick={() => setExpanded((prev) => !prev)}
-                  title={expanded ? "Compact view" : "Expand view"}
-                  aria-label={expanded ? "Compact view" : "Expand view"}
-                  className="hidden sm:inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
-                >
-                  {expanded ? (
-                    <Minimize2 className="size-3.5" />
-                  ) : (
-                    <Maximize2 className="size-3.5" />
-                  )}
-                </motion.button>
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.92 }}
-                  onClick={() => onToggle(false)}
-                  aria-label="Close Shubh"
-                  className="inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
-                >
-                  <X className="size-4" />
-                </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => onToggle(false)}
+                    aria-label="Close Shubh AI"
+                    className="inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
+                  >
+                    <X className="size-4" />
+                  </motion.button>
+                </div>
               </div>
 
               {/* Live Streaming Hairline Progress Sweep */}
@@ -1056,21 +1054,22 @@ export function PortfolioChatbot({
                 ref={listRef}
                 onScroll={handleThreadScroll}
                 data-lenis-prevent
-                className="h-full overflow-y-auto overscroll-contain px-4 py-5 sm:px-5"
+                className="h-full overflow-y-auto overscroll-contain"
               >
+                <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-9">
                 {messages.length === 0 ? (
                   <motion.div
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                    className="space-y-5"
+                    className="space-y-6"
                   >
                     {/* Editorial Greeting */}
-                    <div className="pt-1">
+                    <div className="pt-2 sm:pt-4">
                       <p className="font-mono text-[11px] text-[var(--accent)]">
                         Portfolio Guide · Mumbai, IN
                       </p>
-                      <h2 className="mt-1.5 font-display text-[24px] font-semibold leading-[1.18] tracking-[-0.025em] text-[var(--fg)] text-balance">
+                      <h2 className="mt-2 font-display text-[26px] sm:text-[32px] font-semibold leading-[1.14] tracking-[-0.028em] text-[var(--fg)] text-balance">
                         Ask anything about Shubham.
                       </h2>
                       <p className="mt-2 text-[13.5px] leading-relaxed text-[var(--muted)]">
@@ -1404,6 +1403,7 @@ export function PortfolioChatbot({
                     })}
                   </div>
                 )}
+                </div>
               </div>
 
               {/* Floating Scroll-to-Latest Affordance */}
@@ -1417,159 +1417,137 @@ export function PortfolioChatbot({
                     transition={{ duration: 0.16 }}
                     onClick={() => scrollToBottom(true)}
                     aria-label="Scroll to latest message"
-                    className="absolute right-4 bottom-3 z-20 inline-flex size-8 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--card)]/92 text-[var(--fg)] shadow-md backdrop-blur-md transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                    className="absolute right-4 sm:right-6 bottom-3 z-20 inline-flex size-9 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--card)]/94 text-[var(--fg)] shadow-md backdrop-blur-md transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
                   >
-                    <ArrowDown className="size-3.5" />
+                    <ArrowDown className="size-4" />
                   </motion.button>
                 )}
               </AnimatePresence>
             </div>
 
-            {/* Elevated Frosted Glass Composer */}
+            {/* Full-Width Centered Frosted Glass Composer */}
             <form
               onSubmit={handleSubmit}
-              className="relative z-10 shrink-0 border-t border-[var(--line)] bg-[var(--card)]/80 px-3 pt-3 pb-2.5 backdrop-blur-xl sm:px-3.5"
+              className="relative z-10 shrink-0 border-t border-[var(--line)] bg-[var(--card)]/84 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl"
             >
-              <div
-                className={`flex items-end gap-2 rounded-xl border bg-[var(--bg)]/90 px-3 py-2 transition-all duration-200 ${
-                  listening
-                    ? "border-[var(--accent)] ring-2 ring-[var(--accent-soft)]"
-                    : "border-[var(--line)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)]"
-                }`}
-              >
-                <textarea
-                  ref={textareaRef}
-                  rows={1}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={handleComposerKeyDown}
-                  disabled={streaming}
-                  placeholder={
+              <div className="mx-auto w-full max-w-3xl px-4 sm:px-6">
+                <div
+                  className={`flex items-end gap-2 rounded-xl border bg-[var(--bg)]/92 px-3 py-2 transition-all duration-200 ${
                     listening
-                      ? "Listening... speak your question"
-                      : "Ask Shubh about Shubham..."
-                  }
-                  className="max-h-28 flex-1 resize-none bg-transparent py-1 text-[13.5px] leading-relaxed text-[var(--fg)] placeholder:text-[var(--soft)] focus:outline-none disabled:opacity-60"
-                />
-
-                {voiceSupported && !streaming && (
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.92 }}
-                    onClick={toggleVoiceInput}
-                    aria-label={
-                      listening ? "Stop voice input" : "Start voice input"
-                    }
-                    title={listening ? "Stop voice input" : "Voice input"}
-                    className={`inline-flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                      ? "border-[var(--accent)] ring-2 ring-[var(--accent-soft)]"
+                      : "border-[var(--line)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)]"
+                  }`}
+                >
+                  <textarea
+                    ref={textareaRef}
+                    rows={1}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={handleComposerKeyDown}
+                    disabled={streaming}
+                    placeholder={
                       listening
-                        ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
-                        : "border-transparent text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
-                    }`}
-                  >
-                    {listening ? (
-                      <MicOff className="size-3.5" />
-                    ) : (
-                      <Mic className="size-3.5" />
-                    )}
-                  </motion.button>
-                )}
+                        ? "Listening... speak your question"
+                        : "Ask Shubh about Shubham..."
+                    }
+                    className="max-h-32 flex-1 resize-none bg-transparent py-1 text-[14px] leading-relaxed text-[var(--fg)] placeholder:text-[var(--soft)] focus:outline-none disabled:opacity-60"
+                  />
 
-                <AnimatePresence mode="wait" initial={false}>
-                  {streaming ? (
+                  {voiceSupported && !streaming && (
                     <motion.button
-                      key="stop-btn"
                       type="button"
-                      initial={{ opacity: 0, scale: 0.85 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.85 }}
-                      transition={{ duration: 0.14 }}
                       whileTap={{ scale: 0.92 }}
-                      onClick={handleStop}
-                      aria-label="Stop generating"
-                      title="Stop generating"
-                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-[var(--line-strong)] bg-[var(--chip)] text-[var(--fg)] transition-colors hover:bg-[var(--fg)] hover:text-[var(--bg)] cursor-pointer"
+                      onClick={toggleVoiceInput}
+                      aria-label={
+                        listening ? "Stop voice input" : "Start voice input"
+                      }
+                      title={listening ? "Stop voice input" : "Voice input"}
+                      className={`inline-flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                        listening
+                          ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
+                          : "border-transparent text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
+                      }`}
                     >
-                      <Square className="size-3 fill-current" />
-                    </motion.button>
-                  ) : (
-                    <motion.button
-                      key="send-btn"
-                      type="submit"
-                      initial={{ opacity: 0, scale: 0.85 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.85 }}
-                      transition={{ duration: 0.14 }}
-                      whileTap={{ scale: 0.92 }}
-                      disabled={!input.trim()}
-                      aria-label="Send message to Shubh"
-                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm transition-all hover:brightness-110 disabled:opacity-25 cursor-pointer"
-                    >
-                      <ArrowUp className="size-4" />
+                      {listening ? (
+                        <MicOff className="size-3.5" />
+                      ) : (
+                        <Mic className="size-3.5" />
+                      )}
                     </motion.button>
                   )}
-                </AnimatePresence>
-              </div>
-              <div className="mt-1.5 flex items-center justify-between px-1 font-mono text-[10px] text-[var(--soft)]">
-                <span>Enter to send · Shift+Enter newline</span>
-                {listening && (
-                  <span className="text-[var(--accent)]">Listening...</span>
-                )}
+
+                  <AnimatePresence mode="wait" initial={false}>
+                    {streaming ? (
+                      <motion.button
+                        key="stop-btn"
+                        type="button"
+                        initial={{ opacity: 0, scale: 0.85 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.85 }}
+                        transition={{ duration: 0.14 }}
+                        whileTap={{ scale: 0.92 }}
+                        onClick={handleStop}
+                        aria-label="Stop generating"
+                        title="Stop generating"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-[var(--line-strong)] bg-[var(--chip)] text-[var(--fg)] transition-colors hover:bg-[var(--fg)] hover:text-[var(--bg)] cursor-pointer"
+                      >
+                        <Square className="size-3 fill-current" />
+                      </motion.button>
+                    ) : (
+                      <motion.button
+                        key="send-btn"
+                        type="submit"
+                        initial={{ opacity: 0, scale: 0.85 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.85 }}
+                        transition={{ duration: 0.14 }}
+                        whileTap={{ scale: 0.92 }}
+                        disabled={!input.trim()}
+                        aria-label="Send message to Shubh"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm transition-all hover:brightness-110 disabled:opacity-25 cursor-pointer"
+                      >
+                        <ArrowUp className="size-4" />
+                      </motion.button>
+                    )}
+                  </AnimatePresence>
+                </div>
+                <div className="mt-1.5 flex items-center justify-between px-1 font-mono text-[10px] text-[var(--soft)]">
+                  <span>Enter to send · Shift+Enter newline</span>
+                  {listening && (
+                    <span className="text-[var(--accent)]">Listening...</span>
+                  )}
+                </div>
               </div>
             </form>
           </motion.section>
         )}
       </AnimatePresence>
 
-      {/* Tactile Floating Shubh Text-Logo Launcher (desktop only; mobile uses unified MobileDock) */}
-      <div className="no-print hidden md:block fixed right-5 bottom-5 z-50">
-        <motion.button
-          type="button"
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.96 }}
-          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-          onClick={() => onToggle()}
-          aria-expanded={open}
-          aria-label={open ? "Close Shubh" : "Open Shubh: Ask Shubham"}
-          className="group relative inline-flex h-11 items-center gap-2 overflow-hidden rounded-full border border-[var(--line-strong)] bg-[var(--fg)] px-3.5 sm:px-4 text-[var(--bg)] shadow-[0_14px_34px_-12px_rgba(16,17,20,0.55)] cursor-pointer"
-        >
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[var(--accent)]/25 via-transparent to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100"
-          />
-          <AnimatePresence mode="wait" initial={false}>
-            {open ? (
-              <motion.span
-                key="close"
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.14 }}
-                className="relative z-10 inline-flex items-center gap-2"
-              >
-                <X className="size-3.5" />
-                <span className="font-mono text-[11.5px] font-medium">
-                  Close
-                </span>
-              </motion.span>
-            ) : (
-              <motion.span
-                key="open"
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.14 }}
-                className="relative z-10 inline-flex items-center"
-              >
-                <ShubhTextLogo
-                  iconClassName="size-5"
-                  textClassName="text-[15px] sm:text-[15.5px]"
-                />
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </motion.button>
-      </div>
+      {/* Tactile Floating Shubh Launcher on Portfolio Pages (desktop only; mobile uses MobileDock) */}
+      {!open && (
+        <div className="no-print hidden md:block fixed right-5 bottom-5 z-50">
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.96 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            onClick={() => onToggle(true)}
+            aria-label="Open Shubh AI screen"
+            className="group relative inline-flex h-11 items-center gap-2 overflow-hidden rounded-full border border-[var(--line-strong)] bg-[var(--fg)] px-3.5 sm:px-4 text-[var(--bg)] shadow-[0_14px_34px_-12px_rgba(16,17,20,0.55)] cursor-pointer"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[var(--accent)]/25 via-transparent to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+            />
+            <span className="relative z-10 inline-flex items-center">
+              <ShubhTextLogo
+                iconClassName="size-5"
+                textClassName="text-[15px] sm:text-[15.5px]"
+              />
+            </span>
+          </motion.button>
+        </div>
+      )}
 
       <KnowledgeBaseModal open={kbOpen} onClose={() => setKbOpen(false)} />
     </>

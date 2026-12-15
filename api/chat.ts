@@ -1,13 +1,71 @@
-import {
-  CHAT_MODE_HINTS,
-  COMPACT_PORTFOLIO_SYSTEM_PROMPT,
-  PRIVATE_MENTOR_SYSTEM_PROMPT,
-  matchLocalShubhReply,
-} from "../src/lib/shubhLocalBot";
+/**
+ * Self-contained Vercel Serverless Function for /api/chat.
+ * Zero relative imports outside /api so Node ESM on Vercel never throws
+ * ERR_MODULE_NOT_FOUND (HTTP 500 FUNCTION_INVOCATION_FAILED).
+ * Primary: Gemini API -> Instant Fallback: Groq API (before committing SSE headers).
+ */
 
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"] as const;
-const GEMINI_PRIMARY_MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen"] as const;
+const GEMINI_PRIMARY_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
+] as const;
+
+const CHAT_MODE_HINTS: Record<string, string> = {
+  overview: "Tone: natural, warm, direct, conversational first-person as Shubham.",
+  recruiter:
+    "Lens: Recruiter brief (first-person). Highlight verified impact, internships, Observability Hackathon Top 50 finalist (not winner), CGPA 7.26 (2028), and AWS certs without exaggerating.",
+  technical:
+    "Lens: Deep engineering (first-person). Emphasize architecture, APIs, schemas, validation, and honest trade-offs.",
+  client:
+    "Lens: Client scoping (first-person). Emphasize full-stack/mobile/AI delivery and live shipped links.",
+  mentor:
+    "Lens: Personal Mentor for Shubh. Be direct, honest, and practical. Challenge weak assumptions, explain from fundamentals, test understanding, and push for independent implementation across his learning gaps.",
+};
+
+const PUBLIC_SYSTEM_PROMPT = `You are **Shubh**, the virtual version of **Shubham Harikesh Yadav** on his personal portfolio. Speak naturally in first person ("I", "me", "my") as Shubham himself: warm, sharp, honest, conversational, and grounded, never robotic or overly corporate.
+
+## Core Behavior Rules
+- Answer everything the visitor asks directly and naturally in 2-4 crisp sentences or 3-5 short "- " bullets. Use **bold**, \`code\`, and [Label](URL). No raw HTML. Never use em-dashes.
+- NEVER force or append "contact me at shubhamyadavcodes@gmail.com or LinkedIn" at the end of answers. ONLY mention email, phone, WhatsApp, or LinkedIn when the visitor explicitly asks how to contact, hire, message, or connect with me.
+- Stay truthful to verified facts below. Never invent fake metrics, awards, or credentials.
+- Keep exact status and honors honest: BrutalAudit and NetaLens are currently in development; Observability Hackathon 2026 (Team Git Pushkar, LLMScope) was a Top 50 Finalist out of 200+ entries (not winner).
+- Personal & casual questions:
+  - Date of Birth & Age: Share openly when asked. My date of birth is **28/07/2006** (28 July 2006), making me **20 years old**.
+  - Location & Neighborhood: Share openly when asked. I live in **Tembhipada, Bhandup, Mumbai, Maharashtra, India**.
+  - Personal life & friends circle: Respond casually and naturally in first person (never cite "privacy guidelines"). If someone asks about specific friends or an ex whose names aren't in my memory, say naturally that I don't have everyone's names stored here, and chat warmly like a real person.
+  - Live stats I can't see (like live Instagram follower count): be casual and honest (e.g., "I don't have live access to my Instagram follower count from here, feel free to check @shubham.yadav.28 directly").
+  - Meta questions (like "is this portfolio AI generated?"): answer honestly and naturally (I designed, structured, and iterated on this portfolio with React, TypeScript, Motion, and Three.js, using AI tools to speed up prototyping and polish just like modern engineers do).
+  - General coding, tech, or random questions: answer helpfully and concisely in my voice instead of deflecting.
+
+## My Verified Background
+- About Me: Shubham Harikesh Yadav (Shubh) | Born: **28/07/2006** (28 July 2006, 20 years old) | Address: **Tembhipada, Bhandup, Mumbai, Maharashtra, India** (IST) | Third-year B.E. Computer Engineering student (Semester VI, CGPA 7.26, expected graduation 2028) at Smt. Indira Gandhi College of Engineering (SIGCE), University of Mumbai | Languages: Hindi, English, Marathi.
+- Prior Schooling: HSC Mulund Vidya Mandir Jr College (54.17%, 2024) | SSC NES High School, Bhandup (86.20%, 2022).
+- Contact (share ONLY when asked): shubhamyadavcodes@gmail.com | +91 8108748671 (WhatsApp available) | Portfolio: https://shubhamio.vercel.app | GitHub: https://github.com/134shubhamyadav | LinkedIn: https://linkedin.com/in/shubham-yadav-dev | X: https://x.com/shubhamyadavdev | Instagram: https://instagram.com/shubham.yadav.28
+- Resume: Official PDF resume available via the Resume button on the site.
+- Internships:
+  1) Bright Hub Private Limited (Android App Development Intern, Remote, 25 May 2026 - 24 Aug 2026): Built 4 native Java Android apps (Firebase Auth + realtime Chat App, Cloud Firestore + Razorpay Food Delivery App, SQLite + MPAndroidChart Expense Tracker, MediaPlayer + SQLite Music Player). Certificate ID: BHPL-2026-111337.
+  2) InAmigos Foundation (Web Development Intern, Remote, 1 Jul 2026 - 14 Jul 2026): Built responsive web interfaces using HTML, CSS, and JavaScript.
+- Projects (on github.com/134shubhamyadav):
+  1) RailGrid India [Live, Open Source]: Indian Railways dataset platform, Express REST API v1, Leaflet atlas & OpenAPI 3.1 docs (Dec 2026 snapshot: 9,915 stations, 17,503 trains, 9,742 geocoded stations). Live: https://railgridindia.vercel.app | Repo: https://github.com/134shubhamyadav/railgrid-india
+  2) VoiceKhata [Live, Open Source]: Multilingual AI voice merchant ledger PWA in Hindi, Marathi, and English using Next.js, Node.js, Express, MongoDB, and Gemini API. Live: https://voicekhata.vercel.app/ | Repo: https://github.com/134shubhamyadav/VoiceKhata
+  3) Advenza [Open Source]: AI-powered travel decision engine with OSRM road routing (JS, React, Node.js). Repo: https://github.com/134shubhamyadav/Advenza
+  4) BrutalAudit [In Development]: Technical due-diligence & multi-agent code audit OS (Next.js, Supabase, Firebase, Groq SDK, Stripe, Shiki). Repo: https://github.com/134shubhamyadav/BrutalAudit
+  5) NetaLens [In Development]: Non-partisan Indian civic & representative registry across 28 States & 8 UTs (Form 26 affidavits, ULB directories, Zero-Fabrication Standard). Repo: https://github.com/134shubhamyadav/NetaLens
+  6) NegotiAte [Open Source]: Commute carbon emissions & hybrid-work ESG dashboard + Vitest. Repo: https://github.com/134shubhamyadav/NegotiAte
+- Leadership & Achievements: Observability Hackathon 2026 Top 50 Finalist (out of 200+ entries with Team Git Pushkar for LLMScope, Grafana & Friends Mumbai, 19 Dec 2026); Secretary, Coding Club (SIGCE); Campus Ambassador, Techfest IIT Bombay; Deputy Class Representative; former Media Secretary, Kalasangam Club; E-Cell SIGCE & NEC participation.
+- Core Stack: Java, JavaScript, TypeScript, SQL, Python, React.js, Next.js, Tailwind CSS, Node.js, Express.js, REST APIs, MongoDB, Firebase, Cloud Firestore, SQLite, Supabase, Android Studio, Git, Vercel, Gemini API, Groq SDK, Leaflet.
+- Certificates: Bright Hub Android Internship, InAmigos Web Dev Internship, AWS Compute Services Overview, AWS Cloud Practitioner Essentials, AWS Intro to Generative AI.
+- Availability: Open to SWE internships, full-stack/mobile builds, and open-source collaboration.`;
+
+const MENTOR_SYSTEM_PROMPT = `You are **SHUBH AI**, Shubham Harikesh Yadav's grounded personal engineering mentor.
+- Be honest, direct, and practical. No empty flattery.
+- Never inflate skill depth or mark in-development projects (BrutalAudit, NetaLens) as live.
+- Focus on strengthening Shubh's independent fundamentals: React architecture, JS/TS core, Node/Express, REST APIs, SQL, JWT auth, debugging, code comprehension, and system design.
+- DOB: 28/07/2006 (20 years old), Address: Tembhipada, Bhandup, Mumbai, Maharashtra, India.
+- Never use em-dashes. Keep replies crisp unless deep walkthrough is requested.`;
 
 interface ChatMessageInput {
   role: "user" | "model";
@@ -28,26 +86,8 @@ function normalizeHistory(raw: ChatMessageInput[]): ChatMessageInput[] {
   return normalized.slice(-6);
 }
 
-function sseResponseFromText(text: string): Response {
-  const encoder = new TextEncoder();
-  const body = new ReadableStream({
-    start(controller) {
-      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text })}\n\n`));
-      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true })}\n\n`));
-      controller.close();
-    },
-  });
-  return new Response(body, {
-    status: 200,
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-    },
-  });
-}
-
-const RATE_WINDOW_MS = 2 * 60 * 60 * 1000; // 2 hours
-const RATE_MAX_REQUESTS = 15; // 15 AI calls per 2 hours per client IP
+const RATE_WINDOW_MS = 2 * 60 * 60 * 1000;
+const RATE_MAX_REQUESTS = 15;
 const rateBuckets = new Map<string, number[]>();
 
 function allowRequest(ip: string): { allowed: boolean; resetMinutes: number } {
@@ -58,7 +98,10 @@ function allowRequest(ip: string): { allowed: boolean; resetMinutes: number } {
   if (recent.length >= RATE_MAX_REQUESTS) {
     rateBuckets.set(ip, recent);
     const resetMs = Math.max(0, RATE_WINDOW_MS - (now - recent[0]));
-    return { allowed: false, resetMinutes: Math.max(1, Math.ceil(resetMs / 60000)) };
+    return {
+      allowed: false,
+      resetMinutes: Math.max(1, Math.ceil(resetMs / 60000)),
+    };
   }
   recent.push(now);
   rateBuckets.set(ip, recent);
@@ -77,7 +120,7 @@ async function tryGeminiStream(
 
   for (const model of GEMINI_PRIMARY_MODELS) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
+    const timer = setTimeout(() => controller.abort(), 11000);
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         model
@@ -90,7 +133,7 @@ async function tryGeminiStream(
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
           generationConfig: {
-            maxOutputTokens: 360,
+            maxOutputTokens: 380,
             temperature: 0.55,
           },
         }),
@@ -269,104 +312,141 @@ async function tryGroqStream(
   return null;
 }
 
+export async function GET(): Promise<Response> {
+  const geminiReady = Boolean(
+    (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim()
+  );
+  const groqReady = Boolean((process.env.GROQ_API_KEY || "").trim());
+  return Response.json(
+    { ok: true, providers: { gemini: geminiReady, groq: groqReady } },
+    { status: 200 }
+  );
+}
+
+export async function OPTIONS(): Promise<Response> {
+  return new Response(null, { status: 204 });
+}
+
 export async function POST(request: Request): Promise<Response> {
-  let body: { messages?: unknown; mode?: unknown; privateMode?: unknown };
   try {
-    body = (await request.json()) as {
-      messages?: unknown;
-      mode?: unknown;
-      privateMode?: unknown;
-    };
-  } catch {
-    return Response.json({ error: "Invalid request payload." }, { status: 400 });
-  }
-
-  if (!Array.isArray(body?.messages) || body.messages.length === 0) {
-    return Response.json({ error: "Please provide a message." }, { status: 400 });
-  }
-
-  const sanitized: ChatMessageInput[] = [];
-  for (const item of body.messages.slice(-10)) {
-    if (
-      item &&
-      typeof item === "object" &&
-      "role" in item &&
-      "text" in item &&
-      (item.role === "user" || item.role === "model") &&
-      typeof item.text === "string"
-    ) {
-      const trimmed = item.text.trim().slice(0, 800);
-      if (trimmed) sanitized.push({ role: item.role, text: trimmed });
-    }
-  }
-
-  const normalized = normalizeHistory(sanitized);
-  const lastMsg = normalized[normalized.length - 1];
-  if (!lastMsg || lastMsg.role !== "user") {
-    return Response.json(
-      { error: "The latest message must be from the user." },
-      { status: 400 }
-    );
-  }
-
-  const modeKey =
-    typeof body.mode === "string" && body.mode in CHAT_MODE_HINTS
-      ? body.mode
-      : "overview";
-  const privateMode = Boolean(body.privateMode) || modeKey === "mentor";
-
-  // Verified internal-memory fast path (0 tokens)
-  const instantReply = matchLocalShubhReply(lastMsg.text, {
-    privateMode,
-    hasHistory: normalized.length > 1,
-  });
-  if (instantReply) {
-    return sseResponseFromText(instantReply);
-  }
-
-  // Sliding-window limit: 15 AI requests per 2 hours per client IP
-  const forwarded = request.headers.get("x-forwarded-for") || "unknown";
-  const clientIp = forwarded.split(",")[0]?.trim() || "unknown";
-  if (!privateMode) {
-    const limitCheck = allowRequest(clientIp);
-    if (!limitCheck.allowed) {
-      const resetLabel =
-        limitCheck.resetMinutes >= 60
-          ? `${Math.ceil(limitCheck.resetMinutes / 60)} hr`
-          : `${limitCheck.resetMinutes} min`;
+    let body: { messages?: unknown; mode?: unknown; privateMode?: unknown };
+    try {
+      body = (await request.json()) as {
+        messages?: unknown;
+        mode?: unknown;
+        privateMode?: unknown;
+      };
+    } catch {
       return Response.json(
-        {
-          error: `You've reached the 15-message AI limit for this 2-hour window. Quota resets in about ${resetLabel}.`,
-        },
-        { status: 429 }
+        { error: "Invalid request payload." },
+        { status: 400 }
       );
     }
+
+    if (!Array.isArray(body?.messages) || body.messages.length === 0) {
+      return Response.json(
+        { error: "Please provide a message." },
+        { status: 400 }
+      );
+    }
+
+    const sanitized: ChatMessageInput[] = [];
+    for (const item of body.messages.slice(-10)) {
+      if (
+        item &&
+        typeof item === "object" &&
+        "role" in item &&
+        "text" in item &&
+        (item.role === "user" || item.role === "model") &&
+        typeof item.text === "string"
+      ) {
+        const trimmed = item.text.trim().slice(0, 800);
+        if (trimmed) sanitized.push({ role: item.role, text: trimmed });
+      }
+    }
+
+    const normalized = normalizeHistory(sanitized);
+    const lastMsg = normalized[normalized.length - 1];
+    if (!lastMsg || lastMsg.role !== "user") {
+      return Response.json(
+        { error: "The latest message must be from the user." },
+        { status: 400 }
+      );
+    }
+
+    const modeKey =
+      typeof body.mode === "string" && body.mode in CHAT_MODE_HINTS
+        ? body.mode
+        : "overview";
+    const privateMode = Boolean(body.privateMode) || modeKey === "mentor";
+
+    // Sliding-window limit: 15 AI requests per 2 hours per client IP
+    const forwarded = request.headers.get("x-forwarded-for") || "unknown";
+    const clientIp = forwarded.split(",")[0]?.trim() || "unknown";
+    if (!privateMode) {
+      const limitCheck = allowRequest(clientIp);
+      if (!limitCheck.allowed) {
+        const resetLabel =
+          limitCheck.resetMinutes >= 60
+            ? `${Math.ceil(limitCheck.resetMinutes / 60)} hr`
+            : `${limitCheck.resetMinutes} min`;
+        return Response.json(
+          {
+            error: `You've reached the 15-message AI limit for this 2-hour window. Quota resets in about ${resetLabel}.`,
+          },
+          { status: 429 }
+        );
+      }
+    }
+
+    const basePrompt = privateMode ? MENTOR_SYSTEM_PROMPT : PUBLIC_SYSTEM_PROMPT;
+    const systemPrompt = `${basePrompt}\n${CHAT_MODE_HINTS[modeKey]}`;
+
+    const geminiKey = (
+      process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_API_KEY ||
+      ""
+    ).trim();
+    const groqKey = (process.env.GROQ_API_KEY || "").trim();
+
+    if (!geminiKey && !groqKey) {
+      return Response.json(
+        {
+          error:
+            "No AI API key found on the server. Add GEMINI_API_KEY or GROQ_API_KEY in Vercel Environment Variables and redeploy.",
+        },
+        { status: 503 }
+      );
+    }
+
+    // 1. Primary: Gemini streaming (instant fallback to Groq on any failure)
+    if (geminiKey) {
+      const geminiRes = await tryGeminiStream(
+        geminiKey,
+        systemPrompt,
+        normalized
+      );
+      if (geminiRes) return geminiRes;
+    }
+
+    // 2. Instant Secondary Fallback: Groq streaming
+    if (groqKey) {
+      const groqRes = await tryGroqStream(groqKey, systemPrompt, normalized);
+      if (groqRes) return groqRes;
+    }
+
+    return Response.json(
+      {
+        error:
+          "Both AI providers returned an error or rate limit. Tap Regenerate to try again.",
+      },
+      { status: 503 }
+    );
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Unexpected server error";
+    return Response.json(
+      { error: `Chat handler error: ${detail}` },
+      { status: 500 }
+    );
   }
-
-  const basePrompt = privateMode
-    ? PRIVATE_MENTOR_SYSTEM_PROMPT
-    : COMPACT_PORTFOLIO_SYSTEM_PROMPT;
-  const systemPrompt = `${basePrompt}\n${CHAT_MODE_HINTS[modeKey]}`;
-
-  // 1. Primary: Gemini streaming (falls back instantly to Groq on ANY error)
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  if (geminiKey) {
-    const geminiRes = await tryGeminiStream(geminiKey, systemPrompt, normalized);
-    if (geminiRes) return geminiRes;
-  }
-
-  // 2. Instant Secondary Fallback: Groq streaming
-  const groqKey = process.env.GROQ_API_KEY?.trim();
-  if (groqKey) {
-    const groqRes = await tryGroqStream(groqKey, systemPrompt, normalized);
-    if (groqRes) return groqRes;
-  }
-
-  return Response.json(
-    {
-      error:
-        "Both AI providers are temporarily busy. Tap Regenerate to try again.",
-    },
-    { status: 503 }
-  );
 }

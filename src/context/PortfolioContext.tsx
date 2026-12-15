@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { defaultSite, type PortfolioConfig } from "@/src/config/site";
 
-export type RouteKey = "home" | "projects" | "background" | "skills" | "contact";
+export type RouteKey = "home" | "projects" | "background" | "skills" | "contact" | "shubh";
 export type ThemeMode = "dark" | "light";
 
 const STORAGE_KEY_CONFIG = "shubham_portfolio_config_v14";
@@ -24,6 +24,10 @@ interface PortfolioContextValue {
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
 function parseHashRoute(): { route: RouteKey; anchor?: string } {
+  const pathname = window.location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
+  if (pathname === "shubh") {
+    return { route: "shubh" };
+  }
   const raw = window.location.hash.replace(/^#\/?/, "");
   if (!raw) return { route: "home" };
   const [pathPart, anchorPart] = raw.split("#");
@@ -31,7 +35,8 @@ function parseHashRoute(): { route: RouteKey; anchor?: string } {
     pathPart === "projects" ||
     pathPart === "background" ||
     pathPart === "skills" ||
-    pathPart === "contact"
+    pathPart === "contact" ||
+    pathPart === "shubh"
   ) {
     return { route: pathPart, anchor: anchorPart };
   }
@@ -103,8 +108,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
-    document.title = `${site.name} | ${site.role}`;
-  }, [site.name, site.role]);
+    document.title =
+      route === "shubh"
+        ? `Shubh AI | ${site.name}`
+        : `${site.name} | ${site.role}`;
+  }, [route, site.name, site.role]);
 
   useEffect(() => {
     const syncFromLocation = () => {

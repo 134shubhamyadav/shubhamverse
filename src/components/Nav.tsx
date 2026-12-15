@@ -10,6 +10,7 @@ const NAV_LINKS: Array<{ label: string; route: RouteKey }> = [
   { label: "Experience", route: "background" },
   { label: "Skills", route: "skills" },
   { label: "Contact", route: "contact" },
+  { label: "Shubh AI", route: "shubh" },
 ];
 
 export function Nav({ onOpenPalette }: { onOpenPalette: () => void }) {

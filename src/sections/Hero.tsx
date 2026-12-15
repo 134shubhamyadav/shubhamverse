@@ -47,23 +47,18 @@ const MARQUEE_ITEMS = [
   "OpenAPI 3.1",
 ];
 
-function useEnableDesktop3D(): boolean {
+function useEnableHero3D(): boolean {
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const isDesktop = window.matchMedia("(min-width: 640px)").matches;
     const nav = navigator as Navigator & {
       connection?: { saveData?: boolean };
-      deviceMemory?: number;
     };
-    const lowEnd =
-      Boolean(nav.connection?.saveData) ||
-      (typeof nav.deviceMemory === "number" && nav.deviceMemory < 4);
+    const saveData = Boolean(nav.connection?.saveData);
 
-    if (!reduced && isDesktop && !lowEnd) {
-      // Defer Three.js chunk load until after initial paint settles
-      const timer = window.setTimeout(() => setEnabled(true), 120);
+    if (!reduced && !saveData) {
+      const timer = window.setTimeout(() => setEnabled(true), 80);
       return () => window.clearTimeout(timer);
     }
   }, []);
@@ -81,7 +76,7 @@ export function Hero({
   const [imgIndex, setImgIndex] = useState(0);
   const [avatarError, setAvatarError] = useState(false);
   const [mumbaiTime, setMumbaiTime] = useState("");
-  const enable3D = useEnableDesktop3D();
+  const enable3D = useEnableHero3D();
   const sectionRef = useRef<HTMLElement>(null);
 
   const { scrollYProgress } = useScroll({
