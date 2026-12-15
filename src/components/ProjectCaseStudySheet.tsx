@@ -68,6 +68,15 @@ export function ProjectCaseStudySheet({
           <motion.aside
             ref={sheetRef}
             tabIndex={-1}
+            drag="x"
+            dragDirectionLock
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={{ left: 0.04, right: 0.45 }}
+            onDragEnd={(_event, info) => {
+              if (info.offset.x > 95 || info.velocity.x > 450) {
+                onClose();
+              }
+            }}
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
@@ -79,8 +88,13 @@ export function ProjectCaseStudySheet({
             role="dialog"
             aria-modal="true"
             aria-label={`${project.title} case study`}
-            className="flex h-full max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden border-l border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl focus:outline-none"
+            className="relative flex h-full max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden border-l border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl focus:outline-none touch-pan-y"
           >
+            {/* Subtle mobile swipe-right grab rail */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-1.5 z-20 h-12 w-1 -translate-y-1/2 rounded-full bg-[var(--line-strong)]/60 sm:hidden"
+            />
             {/* Header + Reading Progress Hairline */}
             <div className="relative shrink-0 flex items-start justify-between gap-4 border-b border-[var(--line)] bg-[var(--card)] px-6 py-5">
               <div className="min-w-0">

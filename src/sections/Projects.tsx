@@ -19,6 +19,9 @@ import {
   ArrowUpRight,
   BarChart3,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  GalleryHorizontalEnd,
   LayoutGrid,
   Network,
   Search,
@@ -341,10 +344,13 @@ export function Projects({
 }) {
   const { site, navigate } = usePortfolio();
   const [selectedCategory, setSelectedCategory] = useState<FilterTab>("All");
-  const [viewMode, setViewMode] = useState<"showcase" | "table">("showcase");
+  const [viewMode, setViewMode] = useState<"showcase" | "gallery" | "table">("showcase");
+  const [galleryIndex, setGalleryIndex] = useState(0);
+  const [galleryDirection, setGalleryDirection] = useState<1 | -1>(1);
   const [query, setQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [lightboxProject, setLightboxProject] = useState<Project | null>(null);
+  const [lightboxDirection, setLightboxDirection] = useState<1 | -1>(1);
   const [flowProject, setFlowProject] = useState<Project | null>(null);
   const [analyticsModal, setAnalyticsModal] = useState<{
     open: boolean;
@@ -361,15 +367,6 @@ export function Projects({
     () => setLightboxProject(null),
     lightboxCloseBtnRef
   );
-
-  useEffect(() => {
-    if (!lightboxProject) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setLightboxProject(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [lightboxProject]);
 
   const tabCounts = useMemo(() => {
     const counts: Record<FilterTab, number> = {
@@ -400,6 +397,50 @@ export function Projects({
       );
     });
   }, [site.projects, selectedCategory, query]);
+
+  const lightboxGallery = useMemo(
+    () => filtered.filter((p) => Boolean(p.image)),
+    [filtered]
+  );
+
+  const lightboxIndex = useMemo(() => {
+    if (!lightboxProject) return -1;
+    return lightboxGallery.findIndex((p) => p.id === lightboxProject.id);
+  }, [lightboxGallery, lightboxProject]);
+
+  const stepLightbox = (dir: 1 | -1) => {
+    if (lightboxGallery.length <= 1 || lightboxIndex < 0) return;
+    setLightboxDirection(dir);
+    const nextIdx =
+      (lightboxIndex + dir + lightboxGallery.length) % lightboxGallery.length;
+    setLightboxProject(lightboxGallery[nextIdx]);
+  };
+
+  useEffect(() => {
+    setGalleryIndex(0);
+  }, [selectedCategory, query]);
+
+  useEffect(() => {
+    if (!lightboxProject) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxProject(null);
+      if (e.key === "ArrowRight") stepLightbox(1);
+      if (e.key === "ArrowLeft") stepLightbox(-1);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxProject, lightboxIndex, lightboxGallery]);
+
+  const safeGalleryIndex =
+    filtered.length > 0 ? galleryIndex % filtered.length : 0;
+  const activeGalleryProject =
+    filtered.length > 0 ? filtered[safeGalleryIndex] : null;
+
+  const stepGallery = (dir: 1 | -1) => {
+    if (filtered.length <= 1) return;
+    setGalleryDirection(dir);
+    setGalleryIndex((prev) => (prev + dir + filtered.length) % filtered.length);
+  };
 
   return (
     <section aria-label="Projects" className="py-16 sm:py-24">
@@ -501,7 +542,7 @@ export function Projects({
               </div>
             )}
 
-            {/* Showcase vs TanStack Table Spring Toggle */}
+            {/* Showcase vs Interactive Swipe Gallery vs TanStack Table Spring Toggle */}
             <div className="inline-flex items-center rounded-md border border-[var(--line)] bg-[var(--card)] p-0.5">
               <button
                 type="button"
@@ -521,6 +562,25 @@ export function Projects({
                 )}
                 <LayoutGrid className="relative z-10 size-3" />
                 <span className="relative z-10">Showcase</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("gallery")}
+                className={`relative inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                  viewMode === "gallery"
+                    ? "text-[var(--accent-fg)] font-medium"
+                    : "text-[var(--muted)] hover:text-[var(--fg)]"
+                }`}
+              >
+                {viewMode === "gallery" && (
+                  <motion.span
+                    layoutId="projects-view-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded bg-[var(--accent)]"
+                  />
+                )}
+                <GalleryHorizontalEnd className="relative z-10 size-3" />
+                <span className="relative z-10">Swipe Gallery</span>
               </button>
               <button
                 type="button"
@@ -545,7 +605,7 @@ export function Projects({
           </div>
         </div>
 
-        {/* View Content: TanStack Index Table OR Asymmetric Case Study Bento Grid */}
+        {/* View Content: TanStack Index Table OR Interactive Swipe Gallery OR Asymmetric Case Study Grid */}
         {viewMode === "table" ? (
           <ProjectsIndexTable
             data={filtered}
@@ -555,6 +615,206 @@ export function Projects({
             }
             onOpenCaseStudy={(p) => setCaseStudyProject(p)}
           />
+        ) : viewMode === "gallery" && activeGalleryProject ? (
+          <div className="space-y-4">
+            <div className="relative overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--card)] surface-elevated">
+              <CornerMarks />
+              <div className="flex items-center justify-between border-b border-[var(--line)] bg-[var(--bg)]/70 px-4 py-2.5 font-mono text-[11px] text-[var(--soft)] sm:px-6">
+                <span>
+                  INTERACTIVE GALLERY ·{" "}
+                  <strong className="text-[var(--fg)]">
+                    {String(safeGalleryIndex + 1).padStart(2, "0")}
+                  </strong>{" "}
+                  / {String(filtered.length).padStart(2, "0")}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="mr-1 hidden text-[10px] sm:inline">
+                    Drag or swipe card
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => stepGallery(-1)}
+                    aria-label="Previous project"
+                    className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--card)] text-[var(--muted)] transition-all hover:border-[var(--line-strong)] hover:text-[var(--fg)] active:scale-90 cursor-pointer"
+                  >
+                    <ChevronLeft className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepGallery(1)}
+                    aria-label="Next project"
+                    className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--card)] text-[var(--muted)] transition-all hover:border-[var(--line-strong)] hover:text-[var(--fg)] active:scale-90 cursor-pointer"
+                  >
+                    <ChevronRight className="size-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="overflow-hidden">
+                <AnimatePresence mode="wait" custom={galleryDirection}>
+                  <motion.div
+                    key={activeGalleryProject.id}
+                    custom={galleryDirection}
+                    drag="x"
+                    dragDirectionLock
+                    dragConstraints={{ left: 0, right: 0 }}
+                    dragElastic={0.28}
+                    onDragEnd={(_event, info) => {
+                      if (info.offset.x < -56 || info.velocity.x < -320) {
+                        stepGallery(1);
+                      } else if (info.offset.x > 56 || info.velocity.x > 320) {
+                        stepGallery(-1);
+                      }
+                    }}
+                    initial={{ opacity: 0, x: galleryDirection * 42 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: galleryDirection * -42 }}
+                    transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                    className="grid grid-cols-1 touch-pan-y cursor-grab active:cursor-grabbing lg:grid-cols-12"
+                  >
+                    <div className="border-b border-[var(--line)] bg-[var(--chip)] p-4 sm:p-6 lg:col-span-7 lg:border-r lg:border-b-0">
+                      {activeGalleryProject.image && (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxProject(activeGalleryProject)}
+                          aria-label={`Inspect ${activeGalleryProject.title} full screen`}
+                          className={`group/gimg relative block aspect-[16/10] w-full overflow-hidden rounded-xl border border-[var(--line)] active:scale-[0.988] transition-transform cursor-zoom-in ${
+                            activeGalleryProject.imageOrientation === "portrait"
+                              ? "bg-gradient-to-br from-[#eef4ff] via-[#f8fafc] to-[#e6f0ff] dark:from-[#161b26] dark:via-[#12151d] dark:to-[#1a2232]"
+                              : "bg-[var(--bg)]"
+                          }`}
+                        >
+                          {activeGalleryProject.imageOrientation === "portrait" ? (
+                            <div className="flex h-full w-full items-center justify-center p-3">
+                              <div className="h-full overflow-hidden rounded-[14px] border border-black/10 bg-white shadow-lg dark:border-white/15">
+                                <img
+                                  src={activeGalleryProject.image}
+                                  alt={activeGalleryProject.title}
+                                  draggable={false}
+                                  className="h-full w-auto object-contain select-none"
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <img
+                              src={activeGalleryProject.image}
+                              alt={activeGalleryProject.title}
+                              draggable={false}
+                              className={`h-full w-full object-cover select-none ${
+                                activeGalleryProject.id === "railgrid-india"
+                                  ? "object-top"
+                                  : "object-center"
+                              }`}
+                            />
+                          )}
+                          <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded border border-[var(--line-strong)] bg-[var(--bg)]/90 px-2 py-0.5 font-mono text-[10px] text-[var(--fg)] shadow-sm backdrop-blur-sm">
+                            <ZoomIn className="size-2.5" />
+                            <span>Inspect</span>
+                          </span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col justify-between p-5 sm:p-7 lg:col-span-5">
+                      <div>
+                        <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[var(--soft)]">
+                          <span className="text-[var(--accent)] font-medium">
+                            {activeGalleryProject.domain}
+                          </span>
+                          <span>
+                            {activeGalleryProject.status === "In Development"
+                              ? "Developing Phase"
+                              : activeGalleryProject.status}{" "}
+                            · {activeGalleryProject.year}
+                          </span>
+                        </div>
+                        <h3 className="mt-2.5 font-serif text-[26px] sm:text-[30px] leading-tight text-[var(--fg)]">
+                          {activeGalleryProject.title}
+                        </h3>
+                        <p className="mt-1 font-mono text-[11.5px] text-[var(--muted)]">
+                          {activeGalleryProject.subtitle}
+                        </p>
+                        <p className="mt-3.5 text-[14px] leading-relaxed text-[var(--muted)]">
+                          {activeGalleryProject.blurb}
+                        </p>
+                        <p className="mt-4 font-mono text-[11px] text-[var(--soft)]">
+                          {activeGalleryProject.stack.join(" · ")}
+                        </p>
+                      </div>
+
+                      <div className="mt-6 flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--line)] pt-4">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setCaseStudyProject(activeGalleryProject)}
+                            className="font-mono text-[11.5px] text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 active:opacity-70 cursor-pointer"
+                          >
+                            Case Study
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setFlowProject(activeGalleryProject)}
+                            className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[var(--muted)] hover:text-[var(--fg)] active:opacity-70 cursor-pointer"
+                          >
+                            <Network className="size-3.5" />
+                            <span>Flow</span>
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          {activeGalleryProject.links.source && (
+                            <a
+                              href={activeGalleryProject.links.source}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[var(--muted)] hover:text-[var(--fg)]"
+                            >
+                              <span>GitHub</span>
+                              <ArrowUpRight className="size-3.5" />
+                            </a>
+                          )}
+                          {activeGalleryProject.links.live && (
+                            <a
+                              href={activeGalleryProject.links.live}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--accent-fg)] active:scale-95 transition-transform"
+                            >
+                              <span>Live</span>
+                              <ArrowUpRight className="size-3" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
+
+            {/* Tactile Project Jump Strip */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 hide-scrollbar">
+              {filtered.map((proj, idx) => {
+                const isActive = idx === safeGalleryIndex;
+                return (
+                  <button
+                    key={proj.id}
+                    type="button"
+                    onClick={() => {
+                      setGalleryDirection(idx >= safeGalleryIndex ? 1 : -1);
+                      setGalleryIndex(idx);
+                    }}
+                    className={`shrink-0 rounded-lg border px-3 py-1.5 font-mono text-[11px] transition-all active:scale-95 cursor-pointer ${
+                      isActive
+                        ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)] font-medium shadow-sm"
+                        : "border-[var(--line)] bg-[var(--card)] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--fg)]"
+                    }`}
+                  >
+                    0{idx + 1} · {proj.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] py-16 text-center font-mono text-[12.5px] text-[var(--soft)]">
             No projects match that filter.
@@ -584,7 +844,7 @@ export function Projects({
                   delay={Math.min(idx * 0.05, 0.25)}
                   className={isFlagship ? "lg:col-span-2" : ""}
                 >
-                  <SpotlightCard className="surface-elevated group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] transition-colors duration-200 hover:border-[var(--line-strong)]">
+                  <SpotlightCard className="surface-elevated touch-card group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] transition-colors duration-200 hover:border-[var(--line-strong)]">
                     <CornerMarks />
 
                     <div
@@ -973,17 +1233,86 @@ export function Projects({
                       </button>
                     </div>
                   </div>
-                  <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-[var(--chip)] p-3 sm:p-5">
-                    <img
-                      src={lightboxProject.image}
-                      alt={lightboxProject.title}
-                      className={`max-h-[76vh] w-auto max-w-full rounded-lg object-contain shadow-lg ${
-                        lightboxProject.imageOrientation === "portrait"
-                          ? "border border-black/10 bg-white dark:border-white/15"
-                          : ""
-                      }`}
-                    />
+                  <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[var(--chip)] p-3 sm:p-5">
+                    {lightboxGallery.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => stepLightbox(-1)}
+                          aria-label="Previous project image"
+                          className="absolute left-2.5 sm:left-4 z-20 inline-flex size-9 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--bg)]/88 text-[var(--fg)] shadow-md backdrop-blur-md transition-transform hover:scale-105 active:scale-90 cursor-pointer"
+                        >
+                          <ChevronLeft className="size-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => stepLightbox(1)}
+                          aria-label="Next project image"
+                          className="absolute right-2.5 sm:right-4 z-20 inline-flex size-9 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--bg)]/88 text-[var(--fg)] shadow-md backdrop-blur-md transition-transform hover:scale-105 active:scale-90 cursor-pointer"
+                        >
+                          <ChevronRight className="size-4" />
+                        </button>
+                      </>
+                    )}
+                    <AnimatePresence mode="wait" custom={lightboxDirection}>
+                      <motion.div
+                        key={lightboxProject.id}
+                        custom={lightboxDirection}
+                        drag={lightboxGallery.length > 1 ? "x" : false}
+                        dragConstraints={{ left: 0, right: 0 }}
+                        dragElastic={0.3}
+                        onDragEnd={(_event, info) => {
+                          if (info.offset.x < -52 || info.velocity.x < -300) {
+                            stepLightbox(1);
+                          } else if (info.offset.x > 52 || info.velocity.x > 300) {
+                            stepLightbox(-1);
+                          }
+                        }}
+                        initial={{ opacity: 0, x: lightboxDirection * 36 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: lightboxDirection * -36 }}
+                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                        className="flex max-h-full max-w-full items-center justify-center cursor-grab active:cursor-grabbing"
+                      >
+                        <img
+                          src={lightboxProject.image}
+                          alt={lightboxProject.title}
+                          draggable={false}
+                          className={`max-h-[70vh] w-auto max-w-full rounded-lg object-contain shadow-lg select-none ${
+                            lightboxProject.imageOrientation === "portrait"
+                              ? "border border-black/10 bg-white dark:border-white/15"
+                              : ""
+                          }`}
+                        />
+                      </motion.div>
+                    </AnimatePresence>
                   </div>
+                  {lightboxGallery.length > 1 && (
+                    <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--card)] px-5 py-2.5">
+                      <span className="font-mono text-[10.5px] tabular-nums text-[var(--soft)]">
+                        {String(lightboxIndex + 1).padStart(2, "0")} /{" "}
+                        {String(lightboxGallery.length).padStart(2, "0")} · Swipe or use arrow keys
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {lightboxGallery.map((item, idx) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              setLightboxDirection(idx >= lightboxIndex ? 1 : -1);
+                              setLightboxProject(item);
+                            }}
+                            aria-label={`View ${item.title}`}
+                            className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                              idx === lightboxIndex
+                                ? "w-5 bg-[var(--accent)]"
+                                : "w-1.5 bg-[var(--line-strong)] hover:bg-[var(--muted)]"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </motion.div>
               </motion.div>
             )}

@@ -258,13 +258,13 @@ export function Contact({
               {socialCards.map((item) => (
                 <SpotlightCard
                   key={item.label}
-                  className="surface-elevated rounded-xl border border-[var(--line)] bg-[var(--card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--line-strong)]"
+                  className="surface-elevated touch-card rounded-xl border border-[var(--line)] bg-[var(--card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--line-strong)]"
                 >
                   <a
                     href={item.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group flex flex-col justify-between p-4"
+                    className="group flex flex-col justify-between p-4 active:opacity-85"
                   >
                     <div className="flex items-center justify-between text-[var(--fg)]">
                       {item.icon}

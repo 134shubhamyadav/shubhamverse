@@ -83,7 +83,7 @@ export function Quotes() {
                 <div className="mt-8 flex items-center justify-between gap-4 border-t border-[var(--line)] pt-4">
                   <div>
                     <p className="font-serif text-[16px] text-[var(--fg)]">
-                      &mdash; {personalQuote.author}
+                      - {personalQuote.author}
                     </p>
                     <p className="mt-0.5 font-mono text-[10.5px] text-[var(--soft)]">
                       {site.location}
@@ -137,27 +137,43 @@ export function Quotes() {
                     </div>
                   </div>
 
-                  <div className="mt-6 min-h-[144px] sm:min-h-[156px]">
+                  <div className="mt-6 min-h-[144px] sm:min-h-[156px] overflow-hidden">
                     <AnimatePresence mode="wait">
                       <motion.div
                         key={currentFamous.author}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
+                        drag="x"
+                        dragConstraints={{ left: 0, right: 0 }}
+                        dragElastic={0.28}
+                        onDragEnd={(_event, info) => {
+                          if (info.offset.x < -48 || info.velocity.x < -300) {
+                            handleNext();
+                          } else if (info.offset.x > 48 || info.velocity.x > 300) {
+                            handlePrev();
+                          }
+                        }}
+                        initial={{ opacity: 0, x: 18 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -18 }}
                         transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                        className="touch-pan-y cursor-grab active:cursor-grabbing select-none"
                       >
                         <blockquote className="font-editorial italic text-[20px] sm:text-[22px] leading-[1.42] tracking-[-0.01em] text-[var(--fg)]">
                           &ldquo;{currentFamous.text}&rdquo;
                         </blockquote>
-                        <div className="mt-5">
-                          <p className="text-[13.5px] font-medium text-[var(--fg)]">
-                            &mdash; {currentFamous.author}
-                          </p>
-                          {currentFamous.role && (
-                            <p className="mt-0.5 font-mono text-[10.5px] text-[var(--soft)]">
-                              {currentFamous.role}
+                        <div className="mt-5 flex items-end justify-between gap-2">
+                          <div>
+                            <p className="text-[13.5px] font-medium text-[var(--fg)]">
+                              - {currentFamous.author}
                             </p>
-                          )}
+                            {currentFamous.role && (
+                              <p className="mt-0.5 font-mono text-[10.5px] text-[var(--soft)]">
+                                {currentFamous.role}
+                              </p>
+                            )}
+                          </div>
+                          <span className="font-mono text-[9.5px] text-[var(--soft)] sm:hidden">
+                            Swipe
+                          </span>
                         </div>
                       </motion.div>
                     </AnimatePresence>

@@ -4,40 +4,25 @@
  * so greetings, small talk, and common portfolio FAQs answer in <10ms using 0 LLM tokens.
  */
 
-export const COMPACT_PORTFOLIO_SYSTEM_PROMPT = `You are **Shubh**, Shubham Yadav's concise portfolio assistant.
-Rules:
-- Reply directly in 2-4 crisp sentences or 3-5 short "- " bullets. Use **bold**, \`code\`, and [Label](URL). No raw HTML. Never use em-dashes.
-- Cite ONLY verified facts below. Never invent metrics, dates, or links. If unknown, direct visitors to shubhamyadavcodes@gmail.com or LinkedIn.
+import {
+  PUBLIC_PORTFOLIO_SYSTEM_PROMPT,
+  SHUBH_AI_SYSTEM_PROMPT,
+} from "./shubhKnowledgeBase";
 
-Profile: Shubham Yadav | Full Stack Developer | Mumbai, Maharashtra, India (IST).
-Contact: shubhamyadavcodes@gmail.com | +91 8108748671 | Website: https://shubhamio.vercel.app | GitHub: https://github.com/134shubhamyadav | LinkedIn: https://linkedin.com/in/shubham-yadav-dev | X / Twitter: https://x.com/134shubhamyadav | Instagram: https://instagram.com/shubham.yadav.28
-Resume: Official PDF resume available directly via the Download PDF button in the Resume section or hero (file: Shubham_Yadav_Resume.pdf).
-Education: Bachelor of Engineering in Computer Engineering (third year), SMT Indira Gandhi College of Engineering, University of Mumbai, Navi Mumbai, Maharashtra (CGPA ~7.26, Expected 2028); HSC Mulund Vidya Mandir Jr College (54.17%, 2024); SSC NES High School Bhandup (86.20%, 2022).
-Leadership & Achievements:
-- Observability Hackathon 2026, Top 50 finalist (19 Dec 2026): Selected from 200+ entries with team Git Pushkar for LLMScope; organized by Grafana & Friends Mumbai.
-- Leadership & community: Secretary, Coding Club; Campus Ambassador, Techfest, IIT Bombay; Deputy Class Representative; former Media Secretary, Kalasangam Club.
-Experience:
-- Android App Development Intern, Bright Hub Private Limited (25 May 2026 - 24 Aug 2026, Remote): Developed a chat app with Firebase authentication and real-time messaging, a food delivery app using Java, Cloud Firestore and Razorpay, an expense tracker with Java, SQLite and MPAndroidChart, and a local music player using Android MediaPlayer and SQLite. Cert ID: BHPL-2026-111337.
-- Web Development Intern, InAmigos Foundation (1 Jul 2026 - 14 Jul 2026, Remote): Built responsive web interfaces using HTML, CSS and JavaScript.
-Projects (all open to collaboration on github.com/134shubhamyadav):
-1. RailGrid India [Live] (TypeScript, React, Express.js, Leaflet, Tailwind CSS, OpenAPI 3.1): Open-source railway data and journey-planning platform with a Leaflet atlas, Express.js REST API, OpenAPI 3.1 documentation, automated dataset validation and downloads. December 2026 snapshot: 9,915 stations, 17,503 train records and 9,742 geocoded stations. Live: https://railgridindia.vercel.app | Repo: https://github.com/134shubhamyadav/railgrid-india
-2. VoiceKhata [Live] (Next.js, Node.js, Express.js, MongoDB, Gemini API, PWA): Multilingual merchant ledger with Hindi, Marathi and English voice entry, credit and payment tracking, and Gemini integration. Live: https://voicekhata.vercel.app/ | Repo: https://github.com/134shubhamyadav/VoiceKhata
-3. BrutalAudit [Developing] (Next.js, Supabase PostgreSQL, Firebase, Groq SDK, Stripe, Chart.js, Shiki): Technical due-diligence OS combining static analysis & multi-agent AI personas (Security, DevOps, Architecture) to detect CVEs, secrets, SQLi, bloat & N+1 queries. Repo: https://github.com/134shubhamyadav/BrutalAudit
-4. NetaLens [Developing] (TypeScript, React): Non-partisan Indian civic & representative registry across 28 States & 8 UTs (Form 26 affidavits, ULB directories, Zero-Fabrication Standard). Repo: https://github.com/134shubhamyadav/NetaLens
-5. Advenza [Open Source] (JavaScript, React, Node.js, OSRM, Multi-Agent AI): AI-powered travel decision engine for travel discovery and decision-making. Repo: https://github.com/134shubhamyadav/Advenza
-6. NegotiAte [Open Source] (React, Vite, Tailwind CSS, Vitest): Commute carbon emissions & hybrid-work ESG dashboard + proposal generator. Repo: https://github.com/134shubhamyadav/NegotiAte
-Stack: Programming (Java, JavaScript, TypeScript, SQL, Python) | Frontend (React.js, Next.js, Angular, HTML5, CSS3, Tailwind CSS) | Backend (Node.js, Express.js, REST APIs) | Databases (MongoDB, Firebase, Cloud Firestore, SQLite, IndexedDB, Supabase) | Tools (Git, GitHub, Docker, Android Studio, Vercel) | Specializations (Progressive Web Apps, AI API Integration, Geospatial Applications, Responsive Web Development).
-Certs: Android App Development Internship (Bright Hub Private Limited, 4 Sep 2026), Web Development Internship (InAmigos Foundation, 21 Jul 2026), AWS Compute Services Overview (12 Jun 2026), AWS Cloud Practitioner Essentials (12 Jun 2026), Introduction to Generative AI: Art of the Possible (12 Jun 2026).
-Availability: Open to SWE internships, freelance web/mobile builds, open-source collaboration & hackathons.`;
+export const COMPACT_PORTFOLIO_SYSTEM_PROMPT = PUBLIC_PORTFOLIO_SYSTEM_PROMPT;
+export const PRIVATE_MENTOR_SYSTEM_PROMPT = SHUBH_AI_SYSTEM_PROMPT;
+export { PUBLIC_PORTFOLIO_SYSTEM_PROMPT };
 
 export const CHAT_MODE_HINTS: Record<string, string> = {
-  overview: "Tone: direct, warm, concise.",
+  overview: "Tone: direct, honest, practical, concise.",
   recruiter:
-    "Lens: Recruiter brief. Emphasize impact, internships, Observability Hackathon Top 50, CGPA 7.26 (2028), AWS certs & availability.",
+    "Lens: Recruiter brief. Emphasize verified impact, internships, Observability Hackathon Top 50 finalist (not winner), CGPA 7.26 (2028), AWS course certs & availability. Never exaggerate or call him an expert.",
   technical:
-    "Lens: Deep engineering. Emphasize architecture, APIs, schemas, validation & trade-offs.",
+    "Lens: Deep engineering. Emphasize architecture, APIs, schemas, validation, and honest trade-offs.",
   client:
     "Lens: Client scoping. Emphasize full-stack/mobile/AI delivery, live links & direct contact.",
+  mentor:
+    "Lens: Personal Mentor for Shubh. Be direct, honest, and practical. Challenge weak assumptions, explain from fundamentals, test understanding, and push for independent implementation across his learning gaps.",
 };
 
 const GREETING_REPLIES = [
@@ -79,7 +64,11 @@ function isComplexReasoningPrompt(norm: string): boolean {
  * Returns an instant, zero-token response for greetings, small talk, and direct
  * portfolio FAQs. Returns `null` for nuanced/open-ended questions so the LLM handles them.
  */
-export function matchLocalShubhReply(rawInput: string): string | null {
+export function matchLocalShubhReply(
+  rawInput: string,
+  options?: { privateMode?: boolean }
+): string | null {
+  const privateMode = Boolean(options?.privateMode);
   const norm = normalizePrompt(rawInput);
   if (!norm) return null;
 
@@ -208,9 +197,41 @@ export function matchLocalShubhReply(rawInput: string): string | null {
     /^(who is shubham|about shubham|tell me about shubham|introduce shubham|shubham yadav|about him|who is he)$/.test(
       norm
     ) ||
-    (/\b(who is|about|intro)\b/.test(norm) && /\b(shubham|him|owner|developer)\b/.test(norm))
+    (/\b(who is|about|intro)\b/.test(norm) && /\b(shubham|shubh|him|owner|developer)\b/.test(norm))
   ) {
-    return "**Shubham Yadav** is a third-year Computer Engineering student (SMT Indira Gandhi College of Engineering, University of Mumbai) and **Full Stack Developer** based in Mumbai, India. He builds open-source and practical software across web, native Android, AI, and geospatial data, including **RailGrid India**, **VoiceKhata**, and **Advenza**, with internship experience at Bright Hub Private Limited and InAmigos Foundation.";
+    return "**Shubham Harikesh Yadav (Shubh)** is a third-year B.E. Computer Engineering student (Semester VI, CGPA 7.26, expected 2028) at Smt. Indira Gandhi College of Engineering (SIGCE), University of Mumbai, based in Mumbai, Maharashtra. He speaks Hindi, English, and Marathi, has completed remote Android and web internships, and builds full-stack, geospatial, and AI applications including **RailGrid India**, **VoiceKhata**, and **Advenza**.";
+  }
+
+  // 8b. Learning gaps / Mentor / Weaknesses / Fundamentals
+  if (/\b(learning gap|gaps?|weakness|improve|study plan|fundamentals|independent|mentor)\b/.test(norm)) {
+    if (!privateMode) {
+      return "Shubham is actively deepening his engineering depth across full-stack TypeScript, React architecture, Node.js/Express backend design, SQL data modeling, and system design alongside building practical systems like **RailGrid India** and **VoiceKhata**.";
+    }
+    return `Shubh's honest active learning focus (separating AI-assisted project building from independent mastery):
+- **Core Frontend & Language:** Independent React architecture, JavaScript & TypeScript fundamentals
+- **Backend & Data:** Node.js/Express middleware, REST API design, SQL queries & schema modeling, Authentication & JWT
+- **Engineering Craft:** Systematic debugging, line-by-line code comprehension, and software architecture/system design
+- **Next action:** Pick one topic above and ask me to quiz you or assign a scratch-built exercise without boilerplate.`;
+  }
+
+  // 8c. Knowledge Base / Verification Report / Discrepancies / Memory Strategy
+  if (/\b(knowledge base|verification report|discrepanc|conflicting|memory strategy|kb)\b/.test(norm)) {
+    if (!privateMode) {
+      return "I'm grounded in Shubham's verified resume, GitHub repositories, live projects, internships, and certificates. Ask me about any project, internship, tech stack, or download his official resume PDF.";
+    }
+    return `You can inspect or download the full **SHUBH AI Knowledge Base** (Profile, 12-section JSON DB, System Prompt, Verification Report, and Memory Strategy) via the **KB** icon in this chat header.
+- **Flagged discrepancies:** Bright Hub certificate date (\`26/08/2026\` on certificate vs \`4 Sep 2026\` on resume) and AWS Compute date (\`12 Jun 2026\` on resume vs \`18 Jun 2026\` on portfolio).
+- **Privacy boundary:** General location is Mumbai, Maharashtra; DOB and residential street address are never exposed in ordinary replies.`;
+  }
+
+  // 8d. Career direction / Goals
+  if (/\b(career|goals?|direction|ambition|path|job role)\b/.test(norm)) {
+    if (!privateMode) {
+      return "Shubham is focused on **Software Engineering, Full-Stack, Frontend, and Applied AI** roles where he can ship practical web, mobile, and data-driven products. He is currently open to engineering internships and collaborative product builds.";
+    }
+    return `Shubh's stated interests span **software engineering, full-stack & frontend development, AI-powered products, open-source tooling, and geospatial/data applications** *(preferred companies & salary expectations: NOT PROVIDED)*.
+- **Inferred best-fit tracks:** Full-Stack Product Engineer, Frontend/Design Systems Engineer, or Applied AI Product Engineer.
+- **Priority gap to close:** Build non-trivial React + Express + SQL + JWT modules independently from scratch to match project ambition with interview-ready fundamentals.`;
   }
 
   // 9. Projects overview
@@ -218,13 +239,14 @@ export function matchLocalShubhReply(rawInput: string): string | null {
     /\b(projects?|built|portfolio|works?|repos?|repositories)\b/.test(norm) &&
     !/\b(experience|internship|skill|stack|contact|education)\b/.test(norm)
   ) {
-    return `Here are Shubham's 6 featured projects (all on [GitHub](https://github.com/134shubhamyadav)):
-- **RailGrid India** *(Live)*: Indian Railways dataset, REST API v1 & Leaflet atlas (9,915 stations, 17,503 trains, 9,742 geocoded stations)
-- **VoiceKhata** *(Live)*: Multilingual AI voice merchant ledger in Hindi, Marathi & English
-- **BrutalAudit** *(Developing)*: Multi-agent AI code auditing & technical due-diligence OS
-- **NetaLens** *(Developing)*: Non-partisan Indian civic & representative registry (28 States, 8 UTs)
-- **Advenza** *(Open Source)*: AI-powered travel decision engine for travel discovery and decision-making
-- **NegotiAte** *(Open Source)*: Commute carbon emissions & hybrid-work ESG platform`;
+    return `Here are Shubh's verified projects (clearly separated by status, all on [GitHub](https://github.com/134shubhamyadav)):
+- **RailGrid India** *(Live / Open Source)*: Indian Railways dataset, REST API v1 & Leaflet atlas (9,915 stations, 17,503 trains, 9,742 geocoded)
+- **VoiceKhata** *(Live / Open Source)*: Multilingual AI voice merchant ledger in Hindi, Marathi & English
+- **Advenza** *(Open Source)*: AI-powered travel decision engine with OSRM road routing
+- **BrutalAudit** *(In Development)*: Multi-agent AI code auditing & technical due-diligence OS
+- **NetaLens** *(In Development)*: Zero-fabrication Indian civic & representative registry (28 States, 8 UTs)
+- **NegotiAte** *(Open Source)*: Commute carbon emissions & hybrid-work ESG dashboard + Vitest
+- **LLMScope** *(Hackathon Finalist)*: Observability Hackathon 2026 Top 50 finalist entry with Team Git Pushkar`;
   }
 
   // 10. Android / Experience / Internships
@@ -233,43 +255,60 @@ export function matchLocalShubhReply(rawInput: string): string | null {
       norm
     )
   ) {
-    return `Shubham has completed two engineering internships:
-- **Bright Hub Private Limited, Android App Development Intern** *(25 May 2026 - 24 Aug 2026 · Remote)*: Developed a chat app with Firebase auth & real-time messaging, a food delivery app (Java, Cloud Firestore, Razorpay), an expense tracker (Java, SQLite, MPAndroidChart), and a local music player (Android MediaPlayer, SQLite).
-- **InAmigos Foundation, Web Development Intern** *(1 Jul 2026 - 14 Jul 2026)*: Built responsive web interfaces using HTML, CSS and JavaScript.`;
+    return privateMode
+      ? `Shubh has completed two remote internships:
+- **Bright Hub Private Limited, Android App Development Intern** *(25 May 2026 - 24 Aug 2026 · Remote)*: Built 4 native Java Android apps (Firebase Auth chat app, Cloud Firestore + Razorpay food delivery app, SQLite + MPAndroidChart expense tracker, MediaPlayer + SQLite music player). Cert ID: \`BHPL-2026-111337\` *(note: cert date shows 26 Aug 2026 on scan vs 4 Sep 2026 on resume)*.
+- **InAmigos Foundation, Web Development Intern** *(1 Jul 2026 - 14 Jul 2026 · Remote)*: Built responsive HTML, CSS, and JavaScript web interfaces *(cert issued 21 Jul 2026)*.`
+      : `Shubham has completed two remote engineering internships:
+- **Bright Hub Private Limited, Android App Development Intern** *(25 May 2026 - 24 Aug 2026 · Remote)*: Built 4 native Java Android apps (Firebase Auth real-time chat app, Cloud Firestore + Razorpay food delivery app, SQLite + MPAndroidChart expense tracker, and MediaPlayer + SQLite music player). Cert ID: \`BHPL-2026-111337\`.
+- **InAmigos Foundation, Web Development Intern** *(1 Jul 2026 - 14 Jul 2026 · Remote)*: Built responsive HTML, CSS, and JavaScript web interfaces.`;
   }
 
   // 11. Leadership & Hackathon Achievements
-  if (/\b(hackathon|leadership|achievement|award|club|techfest|grafana|llmscope|finalist)\b/.test(norm)) {
-    return `Shubham's leadership and hackathon highlights:
-- **Observability Hackathon 2026, Top 50 finalist** *(19 Dec 2026)*: Selected from 200+ entries with team Git Pushkar for **LLMScope**, organized by Grafana & Friends Mumbai.
-- **Leadership & community**: Secretary, Coding Club; Campus Ambassador, Techfest, IIT Bombay; Deputy Class Representative; former Media Secretary, Kalasangam Club.`;
+  if (/\b(hackathon|leadership|achievement|award|club|techfest|grafana|llmscope|finalist|ecell|e-cell|nec|kalasangam)\b/.test(norm)) {
+    return `Shubham's verified leadership and hackathon record:
+- **Observability Hackathon 2026 (Top 50 Finalist · 19 Dec 2026):** Selected among Top 50 finalists out of 200+ entries with Team **Git Pushkar** for **LLMScope**, organized by Grafana & Friends Mumbai.
+- **Leadership & Campus Roles:** Secretary, Coding Club (SIGCE); Campus Ambassador, Techfest IIT Bombay; Deputy Class Representative; former Media Secretary, Kalasangam Club; E-Cell SIGCE & National Entrepreneurship Challenge (NEC) involvement.`;
   }
 
   // 12. Tech stack / Skills
   if (/\b(tech stack|stack|skills?|technologies|languages?|frameworks?|tools?)\b/.test(norm)) {
-    return `Shubham's technical stack spans full-stack web, mobile, and AI:
+    if (!privateMode) {
+      return `Shubham's technical stack across shipped projects and internships:
 - **Programming:** \`Java\`, \`JavaScript\`, \`TypeScript\`, \`SQL\`, \`Python\`
-- **Frontend:** \`React.js\`, \`Next.js\`, \`Angular\`, \`HTML5\`, \`CSS3\`, \`Tailwind CSS\`
-- **Backend & DBs:** \`Node.js\`, \`Express.js\`, \`REST APIs\`, \`MongoDB\`, \`Firebase\`, \`Cloud Firestore\`, \`SQLite\`, \`IndexedDB\`, \`Supabase\`
-- **Tools & Focus:** \`Git\`, \`GitHub\`, \`Docker\`, \`Android Studio\`, \`Vercel\`, PWAs, AI API Integration, Geospatial Applications`;
+- **Frontend:** \`React.js\`, \`Next.js\`, \`HTML5\`, \`CSS3\`, \`Tailwind CSS\`, \`Vite\`
+- **Backend & DBs:** \`Node.js\`, \`Express.js\`, \`REST APIs\`, \`MongoDB\`, \`Firebase\`, \`Cloud Firestore\`, \`SQLite\`, \`Supabase\`
+- **Mobile, AI & Tools:** \`Android Studio\`, \`Gemini API\`, \`Groq SDK\`, \`Leaflet\`, \`Git\`, \`GitHub\`, \`Vercel\` · Spoken: Hindi, English, Marathi`;
+    }
+    return `Shubh's technical profile (separated by verified depth, never inflated):
+- **Demonstrated in projects/internships:** \`Java\`, \`JavaScript\`, \`TypeScript\`, \`SQL\`, \`Python\`, \`React.js\`, \`Next.js\`, \`Tailwind CSS\`, \`Node.js\`, \`Express.js\`, \`REST APIs\`, \`MongoDB\`, \`Firebase\`, \`Cloud Firestore\`, \`SQLite\`, \`Supabase\`, \`Leaflet\`, \`Gemini API\`, \`Groq SDK\`, \`Android Studio\`, \`Git\`, \`Vercel\`
+- **Familiar / Actively Strengthening Independently:** Independent React architecture, TS/JS fundamentals, SQL query design, JWT auth, debugging, system design, \`Angular\`, \`Docker\`, \`Flutter\`, \`React Native\`, AWS core services
+- **Spoken Languages:** Hindi, English, Marathi`;
   }
 
   // 13. Education / College / CGPA
-  if (/\b(education|college|university|cgpa|gpa|degree|study|studying|graduation|school)\b/.test(norm)) {
-    return `Shubham's academic background:
-- **B.E. in Computer Engineering (Third Year)**: SMT Indira Gandhi College of Engineering, University of Mumbai, Navi Mumbai *(CGPA ~7.26 · Expected 2028)*
-- **HSC (Class XII)**: Mulund Vidya Mandir Junior College *(54.17% · 2024)*
-- **SSC (Class X)**: NES High School, Bhandup *(86.20% · 2022)*`;
+  if (/\b(education|college|university|cgpa|gpa|degree|study|studying|graduation|school|semester|sigce)\b/.test(norm)) {
+    return `Shubham's verified academic background:
+- **B.E. in Computer Engineering (Third Year · Semester VI):** Smt. Indira Gandhi College of Engineering (SIGCE), University of Mumbai *(CGPA 7.26 · Expected Graduation 2028)*
+- **HSC (Class XII):** Mulund Vidya Mandir Junior College *(54.17% · 2024)*
+- **SSC (Class X):** NES High School, Bhandup *(86.20% · 2022)*`;
   }
 
   // 14. Certificates / AWS
   if (/\b(certificat|certs|aws|credentials)\b/.test(norm)) {
-    return `Shubham holds 5 verified certifications:
-- **Android App Development Internship** (Bright Hub Private Limited · 4 Sep 2026)
+    return privateMode
+      ? `Shubh holds 5 verified certificates (2 internships + 3 AWS training courses):
+- **Android App Development Internship** (Bright Hub Private Limited · ID \`BHPL-2026-111337\` · 4 Sep 2026 resume / 26 Aug 2026 cert)
 - **Web Development Internship** (InAmigos Foundation · 21 Jul 2026)
-- **AWS Compute Services Overview** (AWS Training & Certification · 12 Jun 2026)
+- **AWS Compute Services Overview** (AWS Training & Certification · 12 Jun 2026 resume / 18 Jun 2026 portfolio)
 - **AWS Cloud Practitioner Essentials** (AWS Training & Certification · 12 Jun 2026)
-- **Introduction to Generative AI: Art of the Possible** (AWS Training & Certification · 12 Jun 2026)`;
+- **Introduction to Generative AI: Art of the Possible** (AWS Training & Certification · 12 Jun 2026)`
+      : `Shubham holds 5 verified certificates:
+- **Android App Development Internship** (Bright Hub Private Limited · ID \`BHPL-2026-111337\`)
+- **Web Development Internship** (InAmigos Foundation · Jul 2026)
+- **AWS Compute Services Overview** (AWS Training & Certification · Jun 2026)
+- **AWS Cloud Practitioner Essentials** (AWS Training & Certification · Jun 2026)
+- **Introduction to Generative AI: Art of the Possible** (AWS Training & Certification · Jun 2026)`;
   }
 
   // 15. Contact / Socials / Hiring / Location
@@ -278,15 +317,15 @@ export function matchLocalShubhReply(rawInput: string): string | null {
       norm
     )
   ) {
-    return `Shubham is based in **Mumbai, Maharashtra, India (IST)** and is open to SWE internships, freelance web/mobile builds, open-source collaborations, and hackathons.
+    return `Shubh is based in **Mumbai, Maharashtra, India (IST)** and is open to software engineering internships, practical web/mobile builds, and open-source collaboration.
 - **Email:** shubhamyadavcodes@gmail.com
 - **Phone:** +91 8108748671
-- **Links:** [shubhamio.vercel.app](https://shubhamio.vercel.app) · [LinkedIn](https://linkedin.com/in/shubham-yadav-dev) · [GitHub](https://github.com/134shubhamyadav) · [X / Twitter](https://x.com/134shubhamyadav)`;
+- **Links:** [Portfolio](https://shubhamio.vercel.app) · [GitHub](https://github.com/134shubhamyadav) · [LinkedIn](https://linkedin.com/in/shubham-yadav-dev) · [X](https://x.com/shubhamyadavdev)`;
   }
 
   // 16. Quote / Philosophy
   if (/\b(quote|philosophy|motto|mindset)\b/.test(norm)) {
-    return `Shubham's personal note: *"I may not have all the answers today, but I refuse to stop asking questions, exploring possibilities, and building things that once existed only in my imagination."*`;
+    return `Shubh's personal note: *"I may not have all the answers today, but I refuse to stop asking questions, exploring possibilities, and building things that once existed only in my imagination."*`;
   }
 
   return null;

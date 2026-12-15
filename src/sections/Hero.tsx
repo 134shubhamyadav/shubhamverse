@@ -126,10 +126,18 @@ export function Hero({
     return () => window.clearInterval(timer);
   }, [site.timezone]);
 
-  const handleCycleAvatar = () => {
+  const portraitSwipeRef = useRef<{ x: number; y: number; swiped: boolean } | null>(
+    null
+  );
+
+  const handleCycleAvatar = (direction: 1 | -1 = 1) => {
     if (site.profileImages.length <= 1) return;
     setAvatarError(false);
-    setImgIndex((prev) => (prev + 1) % site.profileImages.length);
+    setImgIndex(
+      (prev) =>
+        (prev + direction + site.profileImages.length) %
+        site.profileImages.length
+    );
   };
 
   const handleCopyEmail = async () => {
@@ -373,10 +381,33 @@ export function Hero({
                   <div className="overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--bg)]/95 shadow-[0_24px_60px_-20px_rgba(16,17,20,0.32)] dark:shadow-[0_28px_68px_-18px_rgba(0,0,0,0.85)] backdrop-blur-md">
                     <button
                       type="button"
-                      onClick={handleCycleAvatar}
-                      aria-label="Switch portrait photo"
-                      title="Click to switch portrait"
-                      className="group relative block aspect-[4/5] w-full overflow-hidden bg-[var(--chip)] cursor-pointer"
+                      onPointerDown={(e) => {
+                        portraitSwipeRef.current = {
+                          x: e.clientX,
+                          y: e.clientY,
+                          swiped: false,
+                        };
+                      }}
+                      onPointerUp={(e) => {
+                        const start = portraitSwipeRef.current;
+                        if (!start || totalPhotos <= 1) return;
+                        const dx = e.clientX - start.x;
+                        const dy = e.clientY - start.y;
+                        if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy)) {
+                          start.swiped = true;
+                          handleCycleAvatar(dx < 0 ? 1 : -1);
+                        }
+                      }}
+                      onClick={() => {
+                        if (portraitSwipeRef.current?.swiped) {
+                          portraitSwipeRef.current.swiped = false;
+                          return;
+                        }
+                        handleCycleAvatar(1);
+                      }}
+                      aria-label="Swipe or click to switch portrait photo"
+                      title="Swipe or click to switch portrait"
+                      className="group relative block aspect-[4/5] w-full overflow-hidden bg-[var(--chip)] touch-pan-y active:scale-[0.988] transition-transform duration-150 cursor-pointer"
                     >
                       <AnimatePresence mode="wait">
                         {!avatarError && currentAvatar ? (
@@ -384,17 +415,18 @@ export function Hero({
                             key={currentAvatar}
                             src={currentAvatar}
                             alt={site.name}
+                            draggable={false}
                             width={290}
                             height={362}
                             referrerPolicy="no-referrer"
                             loading="eager"
                             decoding="async"
                             onError={() => setAvatarError(true)}
-                            initial={{ opacity: 0, scale: 1.04, filter: "blur(6px)" }}
-                            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-                            exit={{ opacity: 0, scale: 0.98, filter: "blur(4px)" }}
-                            transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                            className={`h-full w-full object-cover ${portraitObjectPosition}`}
+                            initial={{ opacity: 0, scale: 1.04 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.98 }}
+                            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                            className={`h-full w-full object-cover select-none ${portraitObjectPosition}`}
                           />
                         ) : (
                           <motion.span
@@ -417,7 +449,8 @@ export function Hero({
                           </span>
                           <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-md border border-white/20 bg-black/60 px-2.5 py-1 font-mono text-[10px] text-white backdrop-blur-md transition-transform duration-150 group-hover:scale-105">
                             <RotateCw className="size-2.5 transition-transform duration-300 group-hover:rotate-180" />
-                            <span>Switch</span>
+                            <span className="sm:hidden">Swipe / Tap</span>
+                            <span className="hidden sm:inline">Switch</span>
                           </span>
                         </>
                       )}
