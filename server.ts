@@ -22,7 +22,11 @@ const isProduction = process.env.NODE_ENV === "production";
 
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"] as const;
-const GEMINI_PRIMARY_MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen"] as const;
+const GEMINI_PRIMARY_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-3.5-flash-lite",
+] as const;
 
 const CHAT_CACHE_TTL_MS = 15 * 60 * 1000;
 const CHAT_CACHE_MAX_ENTRIES = 100;

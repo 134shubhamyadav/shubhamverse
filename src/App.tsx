@@ -27,7 +27,8 @@ function PortfolioShell() {
   const { route, navigate, showToast, toast } = usePortfolio();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
+  const [previousRoute, setPreviousRoute] = useState<"home" | "projects" | "background" | "skills" | "contact">("home");
+  const chatOpen = route === "shubh";
   const [queuedPrompt, setQueuedPrompt] = useState<{
     id: number;
     text: string;
@@ -38,11 +39,26 @@ function PortfolioShell() {
     isDeveloping: boolean;
   } | null>(null);
 
-  useLenisSmoothScroll(paletteOpen || resumeOpen);
+  useEffect(() => {
+    if (route !== "shubh") {
+      setPreviousRoute(route);
+    }
+  }, [route]);
+
+  useLenisSmoothScroll(paletteOpen || resumeOpen || chatOpen);
+
+  const handleToggleChat = (next?: boolean) => {
+    const shouldOpen = typeof next === "boolean" ? next : !chatOpen;
+    if (shouldOpen) {
+      navigate("shubh");
+    } else {
+      navigate(previousRoute);
+    }
+  };
 
   const handleAskAI = (prompt: string) => {
     setQueuedPrompt({ id: Date.now(), text: prompt });
-    setChatOpen(true);
+    navigate("shubh");
   };
 
   const handleCollaborate = (project: Project) => {
@@ -154,16 +170,14 @@ function PortfolioShell() {
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         onOpenResume={() => setResumeOpen(true)}
-        onOpenChat={() => setChatOpen(true)}
+        onOpenChat={() => navigate("shubh")}
       />
 
       <ResumeModal open={resumeOpen} onClose={() => setResumeOpen(false)} />
 
       <PortfolioChatbot
         open={chatOpen}
-        onToggle={(next) =>
-          setChatOpen((prev) => (typeof next === "boolean" ? next : !prev))
-        }
+        onToggle={handleToggleChat}
         onOpenResume={() => setResumeOpen(true)}
         queuedPrompt={queuedPrompt}
         onConsumedPrompt={() => setQueuedPrompt(null)}
@@ -171,7 +185,7 @@ function PortfolioShell() {
 
       <MobileDock
         chatOpen={chatOpen}
-        onToggleChat={() => setChatOpen((prev) => !prev)}
+        onToggleChat={() => handleToggleChat()}
       />
 
       <AnimatePresence>

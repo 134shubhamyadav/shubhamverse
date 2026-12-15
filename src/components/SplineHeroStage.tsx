@@ -16,6 +16,7 @@ export function SplineHeroStage({ className = "" }: { className?: string }) {
     if (!host) return;
 
     const isDark = theme === "dark";
+    const isMobile = window.matchMedia("(max-width: 639px)").matches;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let renderer: THREE.WebGLRenderer;
@@ -29,28 +30,28 @@ export function SplineHeroStage({ className = "" }: { className?: string }) {
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = isDark ? 1.15 : 1.05;
+    renderer.toneMappingExposure = isDark ? 1.15 : 1.06;
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-    camera.position.set(0, 0, 7.2);
+    camera.position.set(0, 0, isMobile ? 6.6 : 7.2);
 
     // Studio three-point lighting
     const ambient = new THREE.AmbientLight(isDark ? 0xdbeafe : 0xffffff, isDark ? 0.9 : 1.35);
     scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, isDark ? 2.4 : 2.1);
+    const keyLight = new THREE.DirectionalLight(0xffffff, isDark ? 2.4 : 2.15);
     keyLight.position.set(4.5, 5.5, 5.5);
     scene.add(keyLight);
 
-    const cobaltRim = new THREE.PointLight(0x2563eb, isDark ? 9.5 : 6.5, 18);
+    const cobaltRim = new THREE.PointLight(0x2563eb, isDark ? 9.5 : 7.0, 18);
     cobaltRim.position.set(-4.2, -2.6, 3.2);
     scene.add(cobaltRim);
 
-    const coolFill = new THREE.PointLight(0x93c5fd, isDark ? 4.5 : 3.2, 16);
+    const coolFill = new THREE.PointLight(0x93c5fd, isDark ? 4.5 : 3.5, 16);
     coolFill.position.set(4.2, -3.5, -2.5);
     scene.add(coolFill);
 
@@ -58,27 +59,34 @@ export function SplineHeroStage({ className = "" }: { className?: string }) {
     scene.add(rig);
 
     // Sculptural TorusKnot (Spline satin glass/chrome form)
-    const knotGeo = new THREE.TorusKnotGeometry(1.55, 0.36, 160, 28, 2, 3);
+    const knotGeo = new THREE.TorusKnotGeometry(
+      1.58,
+      0.37,
+      isMobile ? 104 : 160,
+      isMobile ? 20 : 28,
+      2,
+      3
+    );
     const knotMat = new THREE.MeshPhysicalMaterial({
-      color: isDark ? 0x1e293b : 0xe8eefc,
+      color: isDark ? 0x1e293b : 0xdce4f4,
       emissive: isDark ? 0x1d4ed8 : 0x2563eb,
-      emissiveIntensity: isDark ? 0.24 : 0.08,
-      metalness: isDark ? 0.72 : 0.42,
+      emissiveIntensity: isDark ? 0.24 : 0.1,
+      metalness: isDark ? 0.72 : 0.46,
       roughness: isDark ? 0.18 : 0.22,
       clearcoat: 1.0,
       clearcoatRoughness: 0.12,
       transparent: true,
-      opacity: isDark ? 0.88 : 0.72,
+      opacity: isDark ? 0.88 : 0.84,
     });
     const knotMesh = new THREE.Mesh(knotGeo, knotMat);
     rig.add(knotMesh);
 
     // Subtle wireframe cage around knot for technical precision
-    const wireGeo = new THREE.TorusGeometry(2.55, 0.014, 16, 120);
+    const wireGeo = new THREE.TorusGeometry(2.55, 0.016, 14, isMobile ? 72 : 120);
     const wireMat = new THREE.MeshStandardMaterial({
       color: isDark ? 0x60a5fa : 0x2563eb,
       transparent: true,
-      opacity: isDark ? 0.42 : 0.32,
+      opacity: isDark ? 0.44 : 0.38,
       metalness: 0.6,
       roughness: 0.2,
     });

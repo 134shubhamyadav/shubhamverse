@@ -69,9 +69,32 @@ export function GithubActivity() {
     const areaBottom = isDark ? "rgba(59,130,246,0.01)" : "rgba(37,99,235,0.01)";
     const tooltipBg = isDark ? "#101218" : "#ffffff";
 
+    const SHORT_MONTHS = [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ];
+    const formatAxisDate = (iso: string) => {
+      const parts = iso.split("-");
+      if (parts.length !== 3) return iso;
+      const monthIdx = Number(parts[1]) - 1;
+      const m = SHORT_MONTHS[monthIdx];
+      if (!m) return iso;
+      return `${m} '${parts[0].slice(2)}`;
+    };
+
     return {
       animationDuration: 480,
-      grid: { top: 10, right: 6, bottom: 18, left: 28 },
+      grid: { top: 10, right: 12, bottom: 24, left: 30 },
       tooltip: {
         trigger: "axis",
         backgroundColor: tooltipBg,
@@ -96,8 +119,11 @@ export function GithubActivity() {
         axisLabel: {
           color: muted,
           fontFamily: "JetBrains Mono, monospace",
-          fontSize: 9.5,
-          interval: Math.max(1, Math.floor(weeklySeries.length / 6)),
+          fontSize: 10,
+          margin: 10,
+          hideOverlap: true,
+          interval: "auto",
+          formatter: (val: string) => formatAxisDate(val),
         },
       },
       yAxis: {

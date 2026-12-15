@@ -27,6 +27,10 @@ interface MobileDockProps {
 export function MobileDock({ chatOpen, onToggleChat }: MobileDockProps) {
   const { route, navigate } = usePortfolio();
 
+  if (route === "shubh" || chatOpen) {
+    return null;
+  }
+
   return (
     <div className="no-print pointer-events-none fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex items-center gap-2 md:hidden">
       <nav
