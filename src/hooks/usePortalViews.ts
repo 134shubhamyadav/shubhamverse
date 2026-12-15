@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 
-const SESSION_KEY = "shubham_portal_visitor_num_v1";
-const LOCAL_FALLBACK_KEY = "shubham_portal_local_views_v1";
+const SESSION_KEY = "shubham_portal_live_visitor_v2";
 
 // Global CORS-enabled atomic counter namespace for static deployments (e.g. Vercel)
 const COUNTER_API_BASE =
@@ -34,6 +33,7 @@ export function formatOrdinal(n: number): string {
 export interface PortalViewsData {
   visitorNumber: number | null;
   totalViews: number | null;
+  source: "live" | "unavailable";
   note: string;
   loading: boolean;
 }
@@ -116,17 +116,10 @@ async function readLiveCounter(): Promise<number | null> {
   return null;
 }
 
-function incrementLocalFallback(): number {
-  try {
-    const prev = Number(localStorage.getItem(LOCAL_FALLBACK_KEY) || "0");
-    const next = Number.isFinite(prev) && prev >= 0 ? Math.floor(prev) + 1 : 1;
-    localStorage.setItem(LOCAL_FALLBACK_KEY, String(next));
-    return next;
-  } catch {
-    return 1;
-  }
-}
-
+/**
+ * Fetches live global visit count. Never synthesizes localStorage counts as
+ * global visitor numbers when remote endpoints are unreachable.
+ */
 export function usePortalViews(): PortalViewsData {
   const [visitorNumber, setVisitorNumber] = useState<number | null>(() => {
     try {
@@ -142,6 +135,9 @@ export function usePortalViews(): PortalViewsData {
   });
 
   const [totalViews, setTotalViews] = useState<number | null>(visitorNumber);
+  const [source, setSource] = useState<"live" | "unavailable">(
+    visitorNumber !== null ? "live" : "unavailable"
+  );
   const [loading, setLoading] = useState<boolean>(visitorNumber === null);
 
   useEffect(() => {
@@ -171,30 +167,39 @@ export function usePortalViews(): PortalViewsData {
           setTotalViews(
             liveTotal !== null ? Math.max(liveTotal, existing) : existing
           );
+          setSource("live");
           setLoading(false);
         } else {
           const hit = await hitLiveCounter();
           if (cancelled) return;
 
-          const assigned = hit ? hit.visitorNumber : incrementLocalFallback();
-          const liveTotal = hit ? hit.totalViews : assigned;
-
-          try {
-            sessionStorage.setItem(SESSION_KEY, String(assigned));
-          } catch {
-            // ignore
+          if (hit) {
+            try {
+              sessionStorage.setItem(SESSION_KEY, String(hit.visitorNumber));
+            } catch {
+              // ignore
+            }
+            setVisitorNumber(hit.visitorNumber);
+            setTotalViews(hit.totalViews);
+            setSource("live");
+          } else {
+            setVisitorNumber(null);
+            setTotalViews(null);
+            setSource("unavailable");
           }
-          setVisitorNumber(assigned);
-          setTotalViews(liveTotal);
           setLoading(false);
         }
       } catch {
         if (!cancelled) {
-          const fallbackNum = existing ?? incrementLocalFallback();
-          setVisitorNumber(fallbackNum);
-          setTotalViews((prev) =>
-            prev !== null ? Math.max(prev, fallbackNum) : fallbackNum
-          );
+          if (existing !== null) {
+            setVisitorNumber(existing);
+            setTotalViews(existing);
+            setSource("live");
+          } else {
+            setVisitorNumber(null);
+            setTotalViews(null);
+            setSource("unavailable");
+          }
           setLoading(false);
         }
       }
@@ -202,7 +207,6 @@ export function usePortalViews(): PortalViewsData {
 
     void sync();
 
-    // Gentle live refresh while tab is visible
     const poll = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
       void readLiveCounter().then((liveTotal) => {
@@ -210,6 +214,7 @@ export function usePortalViews(): PortalViewsData {
           setTotalViews((prev) =>
             prev !== null ? Math.max(prev, liveTotal) : liveTotal
           );
+          setSource("live");
         }
       });
     }, 45_000);
@@ -226,6 +231,7 @@ export function usePortalViews(): PortalViewsData {
   return {
     visitorNumber,
     totalViews,
+    source,
     note,
     loading,
   };

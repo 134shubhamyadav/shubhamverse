@@ -91,13 +91,16 @@ export function SectionRail() {
                   : "text-[var(--soft)] opacity-0 group-hover:opacity-100"
               }`}
             >
-              {chapter.index} {chapter.label}
+              <span className={isActive ? "text-[var(--accent)] font-semibold" : ""}>
+                {chapter.index}
+              </span>{" "}
+              {chapter.label}
             </span>
             <span
               aria-hidden="true"
-              className={`block h-[1.5px] transition-all duration-200 ${
+              className={`block h-[2px] rounded-full transition-all duration-200 ${
                 isActive
-                  ? "w-6 bg-[var(--fg)]"
+                  ? "w-7 bg-[var(--accent)]"
                   : "w-2.5 bg-[var(--line-strong)] group-hover:w-4 group-hover:bg-[var(--muted)]"
               }`}
             />

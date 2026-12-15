@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, Award, X } from "lucide-react";
 import { Container, CornerMarks, SectionHeading } from "@/src/components/Layout";
 import { BlurReveal, SpotlightCard } from "@/src/components/MotionPrimitives";
 import { usePortfolio } from "@/src/context/PortfolioContext";
 import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
+import { useDialogA11y } from "@/src/hooks/useDialogA11y";
 
 interface CertificateLightboxData {
   title: string;
@@ -18,8 +20,16 @@ export function Background() {
   const { site } = usePortfolio();
   const [activeCertificate, setActiveCertificate] =
     useState<CertificateLightboxData | null>(null);
+  const certDialogRef = useRef<HTMLDivElement>(null);
+  const certCloseBtnRef = useRef<HTMLButtonElement>(null);
 
   useBodyScrollLock(Boolean(activeCertificate));
+  useDialogA11y(
+    Boolean(activeCertificate),
+    certDialogRef,
+    () => setActiveCertificate(null),
+    certCloseBtnRef
+  );
 
   useEffect(() => {
     if (!activeCertificate) return;
@@ -86,7 +96,7 @@ export function Background() {
         />
 
         <div className="space-y-8">
-          {/* 01 · Internships — Balanced Full-Width 2-Column Laptop Grid */}
+          {/* 01 · Internships */}
           <div
             id="experience-list"
             className="scroll-mt-24 grid grid-cols-1 gap-6 lg:grid-cols-2"
@@ -146,7 +156,7 @@ export function Background() {
                             type="button"
                             onClick={() =>
                               setActiveCertificate({
-                                title: `${exp.role} — Certificate`,
+                                title: `${exp.role} (Certificate)`,
                                 issuer: exp.company,
                                 image: exp.certificateImage!,
                                 credentialId: exp.certificateId,
@@ -178,7 +188,7 @@ export function Background() {
             ))}
           </div>
 
-          {/* 02 · Education — Full-Width 12-Column Editorial Spread */}
+          {/* 02 · Education */}
           <BlurReveal delay={0.05}>
             <div id="education" className="scroll-mt-24">
               <SpotlightCard className="surface-elevated relative rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-8 transition-colors hover:border-[var(--line-strong)]">
@@ -250,7 +260,7 @@ export function Background() {
             </div>
           </BlurReveal>
 
-          {/* 03 · Verified Certificates — Symmetrical 2-Col Internship Row + 3-Col AWS Row */}
+          {/* 03 · Verified Certificates */}
           <div id="certificates" className="scroll-mt-24 space-y-6">
             {internshipCerts.length > 0 && (
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -302,7 +312,7 @@ export function Background() {
                             >
                               <img
                                 src={cert.image}
-                                alt={`${cert.title} — ${cert.issuer}`}
+                                alt={`${cert.title} (${cert.issuer})`}
                                 loading="lazy"
                                 className="aspect-[4/3] w-full bg-[var(--bg)]/40 object-contain transition-transform duration-300 group-hover:scale-[1.02]"
                               />
@@ -342,7 +352,7 @@ export function Background() {
                           >
                             <img
                               src={cert.image}
-                              alt={`${cert.title} — ${cert.issuer}`}
+                              alt={`${cert.title} (${cert.issuer})`}
                               loading="lazy"
                               className="aspect-[16/11] w-full bg-[var(--bg)]/40 object-contain transition-transform duration-300 group-hover:scale-[1.02]"
                             />
@@ -377,64 +387,82 @@ export function Background() {
         </div>
       </Container>
 
-      {/* Verified Certificate Lightbox */}
-      <AnimatePresence>
-        {activeCertificate && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            onClick={() => setActiveCertificate(null)}
-            data-lenis-prevent
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm overscroll-none"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ type: "spring", stiffness: 360, damping: 28 }}
-              onClick={(e) => e.stopPropagation()}
-              role="dialog"
-              aria-modal="true"
-              aria-label={activeCertificate.title}
-              className="w-full max-w-3xl overflow-hidden rounded-xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl"
-            >
-              <div className="flex items-start justify-between gap-4 border-b border-[var(--line)] bg-[var(--card)] px-5 py-4">
-                <div className="min-w-0">
-                  <p className="font-serif text-[19px] leading-snug text-[var(--fg)]">
-                    {activeCertificate.title}
-                  </p>
-                  <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--soft)]">
-                    {activeCertificate.issuer}
-                    {activeCertificate.credentialId
-                      ? ` · ID ${activeCertificate.credentialId}`
-                      : ""}
-                    {activeCertificate.issueDate
-                      ? ` · Issued ${activeCertificate.issueDate}`
-                      : ""}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveCertificate(null)}
-                  aria-label="Close certificate preview"
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--fg)] cursor-pointer"
+      {/* Verified Certificate Lightbox (Portaled to document.body for guaranteed viewport anchoring) */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {activeCertificate && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                onClick={() => setActiveCertificate(null)}
+                data-lenis-prevent
+                className="fixed inset-0 z-[90] flex items-center justify-center bg-black/82 p-3 sm:p-6 backdrop-blur-md overscroll-none"
+              >
+                <motion.div
+                  ref={certDialogRef}
+                  tabIndex={-1}
+                  initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 10 }}
+                  transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                  onClick={(e) => e.stopPropagation()}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={activeCertificate.title}
+                  className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl focus:outline-none"
                 >
-                  <X className="size-4" />
-                </button>
-              </div>
-              <div className="bg-[var(--chip)] p-3 sm:p-4">
-                <img
-                  src={activeCertificate.image}
-                  alt={activeCertificate.title}
-                  className="max-h-[75vh] w-full rounded-lg object-contain"
-                />
-              </div>
-            </motion.div>
-          </motion.div>
+                  <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--line)] bg-[var(--card)] px-5 py-4">
+                    <div className="min-w-0">
+                      <p className="font-serif text-[19px] leading-snug text-[var(--fg)]">
+                        {activeCertificate.title}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--soft)]">
+                        {activeCertificate.issuer}
+                        {activeCertificate.credentialId
+                          ? ` · ID ${activeCertificate.credentialId}`
+                          : ""}
+                        {activeCertificate.issueDate
+                          ? ` · Issued ${activeCertificate.issueDate}`
+                          : ""}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <a
+                        href={activeCertificate.image}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hidden sm:inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--fg)]"
+                      >
+                        <span>Open Full Image</span>
+                        <ArrowUpRight className="size-3" />
+                      </a>
+                      <button
+                        ref={certCloseBtnRef}
+                        type="button"
+                        onClick={() => setActiveCertificate(null)}
+                        aria-label="Close certificate preview"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-[var(--chip)] p-3 sm:p-5">
+                    <img
+                      src={activeCertificate.image}
+                      alt={activeCertificate.title}
+                      className="max-h-[76vh] w-auto max-w-full rounded-lg object-contain shadow-lg"
+                    />
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </section>
   );
 }

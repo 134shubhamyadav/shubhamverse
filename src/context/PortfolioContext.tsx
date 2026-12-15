@@ -4,7 +4,7 @@ import { defaultSite, type PortfolioConfig } from "@/src/config/site";
 export type RouteKey = "home" | "projects" | "background" | "skills" | "contact";
 export type ThemeMode = "dark" | "light";
 
-const STORAGE_KEY_CONFIG = "shubham_portfolio_config_v11";
+const STORAGE_KEY_CONFIG = "shubham_portfolio_config_v12";
 const STORAGE_KEY_THEME = "shubham_portfolio_theme_v3";
 
 interface PortfolioContextValue {
@@ -14,7 +14,7 @@ interface PortfolioContextValue {
   exportSiteConfig: () => void;
   isCustomized: boolean;
   theme: ThemeMode;
-  toggleTheme: () => void;
+  toggleTheme: (origin?: { x: number; y: number }) => void;
   route: RouteKey;
   navigate: (nextRoute: RouteKey, anchorId?: string) => void;
   toast: string | null;
@@ -103,21 +103,27 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
-    document.title = `${site.name} — ${site.role}`;
+    document.title = `${site.name} | ${site.role}`;
   }, [site.name, site.role]);
 
   useEffect(() => {
-    const onHashChange = () => {
+    const syncFromLocation = () => {
       const parsed = parseHashRoute();
       setRoute(parsed.route);
       if (parsed.anchor) {
         window.setTimeout(() => {
           document.getElementById(parsed.anchor!)?.scrollIntoView({ behavior: "smooth" });
         }, 80);
+      } else {
+        window.scrollTo({ top: 0, behavior: "auto" });
       }
     };
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    window.addEventListener("hashchange", syncFromLocation);
+    window.addEventListener("popstate", syncFromLocation);
+    return () => {
+      window.removeEventListener("hashchange", syncFromLocation);
+      window.removeEventListener("popstate", syncFromLocation);
+    };
   }, []);
 
   const showToast = (message: string) => {
@@ -170,8 +176,56 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     showToast("Exported site.config.ts");
   };
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  const toggleTheme = (origin?: { x: number; y: number }) => {
+    const next: ThemeMode = theme === "dark" ? "light" : "dark";
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+    };
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (!doc.startViewTransition || reduced) {
+      setTheme(next);
+      return;
+    }
+
+    const x = origin?.x ?? window.innerWidth / 2;
+    const y = origin?.y ?? 32;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    const transition = doc.startViewTransition(() => {
+      const root = document.documentElement;
+      if (next === "dark") {
+        root.classList.add("dark");
+        root.classList.remove("light");
+      } else {
+        root.classList.add("light");
+        root.classList.remove("dark");
+      }
+      setTheme(next);
+    });
+
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 520,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+            pseudoElement: "::view-transition-new(root)",
+          }
+        );
+      })
+      .catch(() => {
+        // Fallback already applied
+      });
   };
 
   const navigate = (nextRoute: RouteKey, anchorId?: string) => {

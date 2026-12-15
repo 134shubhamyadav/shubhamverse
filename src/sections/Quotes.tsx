@@ -59,7 +59,7 @@ export function Quotes() {
         />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Featured Personal Statement — Shubham Yadav */}
+          {/* Featured Personal Statement: Shubham Yadav */}
           {personalQuote && (
             <BlurReveal className="lg:col-span-7">
               <SpotlightCard className="surface-elevated relative flex h-full flex-col justify-between rounded-2xl border border-[var(--line-strong)] bg-[var(--card)] p-7 sm:p-9">
@@ -70,12 +70,12 @@ export function Quotes() {
                       {personalQuote.role || "Personal Note"}
                     </span>
                     <QuoteIcon
-                      className="size-4 text-[var(--soft)]"
+                      className="size-4 text-[var(--accent)]"
                       aria-hidden="true"
                     />
                   </div>
 
-                  <blockquote className="mt-6 font-serif text-[23px] sm:text-[27px] leading-[1.38] tracking-[-0.015em] text-[var(--fg)] text-balance">
+                  <blockquote className="mt-6 font-editorial italic text-[23px] sm:text-[27px] leading-[1.38] tracking-[-0.015em] text-[var(--fg)] text-balance">
                     &ldquo;{personalQuote.text}&rdquo;
                   </blockquote>
                 </div>
@@ -146,7 +146,7 @@ export function Quotes() {
                         exit={{ opacity: 0, y: -6 }}
                         transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
                       >
-                        <blockquote className="font-serif text-[20px] sm:text-[22px] leading-[1.42] tracking-[-0.01em] text-[var(--fg)]">
+                        <blockquote className="font-editorial italic text-[20px] sm:text-[22px] leading-[1.42] tracking-[-0.01em] text-[var(--fg)]">
                           &ldquo;{currentFamous.text}&rdquo;
                         </blockquote>
                         <div className="mt-5">
@@ -177,7 +177,7 @@ export function Quotes() {
                           aria-pressed={active}
                           className={`relative rounded-md border px-2 py-1 font-mono text-[10.5px] transition-colors cursor-pointer ${
                             active
-                              ? "border-transparent text-[var(--bg)] font-medium"
+                              ? "border-transparent text-[var(--accent-fg)] font-medium"
                               : "border-[var(--line)] bg-[var(--bg)] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--fg)]"
                           }`}
                         >
@@ -185,7 +185,7 @@ export function Quotes() {
                             <motion.span
                               layoutId="quote-author-pill"
                               transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                              className="absolute inset-0 rounded-md bg-[var(--fg)]"
+                              className="absolute inset-0 rounded-md bg-[var(--accent)]"
                             />
                           )}
                           <span className="relative z-10">

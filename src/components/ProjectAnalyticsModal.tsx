@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Area,
@@ -22,6 +23,7 @@ import {
 import type { Project } from "@/src/config/site";
 import { usePortfolio } from "@/src/context/PortfolioContext";
 import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
+import { useDialogA11y } from "@/src/hooks/useDialogA11y";
 import {
   useProjectAnalytics,
   type RepoAnalyticsRecord,
@@ -30,9 +32,9 @@ import {
 type CompareMetric = "commits" | "sizeKb" | "stars";
 
 function formatShortDate(iso: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "N/A";
   const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return "—";
+  if (Number.isNaN(dt.getTime())) return "N/A";
   return dt.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -41,6 +43,7 @@ function formatShortDate(iso: string | null): string {
 }
 
 function formatSizeKb(kb: number): string {
+  if (!kb || kb <= 0) return "N/A";
   if (kb >= 1024) {
     return `${(kb / 1024).toFixed(1)} MB`;
   }
@@ -90,22 +93,15 @@ export function ProjectAnalyticsModal({
 
   const [selectedId, setSelectedId] = useState<string>("all");
   const [compareMetric, setCompareMetric] = useState<CompareMetric>("commits");
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useBodyScrollLock(open);
+  useDialogA11y(open, dialogRef, onClose);
 
   useEffect(() => {
     if (!open) return;
     setSelectedId(initialProjectId ?? "all");
   }, [open, initialProjectId]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
 
   const repos = data?.repos ?? [];
 
@@ -150,10 +146,10 @@ export function ProjectAnalyticsModal({
 
   const chartColors = useMemo(
     () => ({
-      fg: isDark ? "#f4f4f0" : "#111113",
-      fgMuted: isDark ? "rgba(244,244,240,0.42)" : "rgba(17,17,19,0.34)",
-      axis: isDark ? "#8e8e96" : "#5e5e66",
-      grid: isDark ? "rgba(255,255,255,0.09)" : "rgba(17,17,19,0.09)",
+      fg: isDark ? "#3b82f6" : "#2563eb",
+      fgMuted: isDark ? "rgba(59,130,246,0.38)" : "rgba(37,99,235,0.32)",
+      axis: isDark ? "#8e96a6" : "#5e6574",
+      grid: isDark ? "rgba(255,255,255,0.09)" : "rgba(17,18,22,0.09)",
       langShades: isDark ? LANGUAGE_SHADES_DARK : LANGUAGE_SHADES_LIGHT,
     }),
     [isDark]
@@ -166,7 +162,9 @@ export function ProjectAnalyticsModal({
       ? "KB"
       : "stars";
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -176,9 +174,11 @@ export function ProjectAnalyticsModal({
           transition={{ duration: 0.16 }}
           onClick={onClose}
           data-lenis-prevent
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-6 backdrop-blur-sm overscroll-none"
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 p-3 sm:p-6 backdrop-blur-sm overscroll-none"
         >
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             initial={{ opacity: 0, scale: 0.97, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 10 }}
@@ -189,25 +189,31 @@ export function ProjectAnalyticsModal({
             role="dialog"
             aria-modal="true"
             aria-label="Repository analytics and commit frequencies"
-            className="flex h-[min(740px,90vh)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl"
+            className="flex h-[min(740px,90vh)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl focus:outline-none"
           >
             {/* Header */}
             <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--line)] bg-[var(--card)] px-5 py-4">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] text-[var(--soft)]">
-                  <BarChart3 className="size-3.5 text-[var(--muted)]" />
+                  <BarChart3 className="size-3.5 text-[var(--accent)]" />
                   <span>Repository Analytics</span>
                   <span aria-hidden="true">/</span>
                   <span>Recharts</span>
                   {data && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span>
-                        {data.source === "live"
-                          ? "Live GitHub API"
+                      <span className={data.rateLimited ? "text-[var(--fg)] font-medium" : undefined}>
+                        {data.rateLimited
+                          ? "GitHub API Rate Limited (Verified Baseline)"
+                          : data.source === "live"
+                          ? data.fromCache
+                            ? "Cached Live GitHub Sync"
+                            : "Live GitHub API"
                           : data.source === "partial"
-                          ? "Partial GitHub Sync"
-                          : "Baseline Snapshot"}
+                          ? data.fromCache
+                            ? "Cached Partial GitHub Sync"
+                            : "Partial GitHub Sync"
+                          : "Metadata Only (API Unreachable)"}
                       </span>
                     </>
                   )}
@@ -596,7 +602,7 @@ export function ProjectAnalyticsModal({
 
                       {activeRepo.totalCommits === 0 ? (
                         <div className="flex h-[205px] items-center justify-center rounded-lg border border-dashed border-[var(--line)] text-center font-mono text-[11.5px] text-[var(--soft)] px-4">
-                          Commit history unavailable from GitHub API right now — inspect full
+                          Commit history unavailable from GitHub API right now. Inspect full
                           history on GitHub.
                         </div>
                       ) : (
@@ -810,6 +816,7 @@ export function ProjectAnalyticsModal({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

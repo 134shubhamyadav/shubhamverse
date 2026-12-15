@@ -1,154 +1,235 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
-import { GoogleGenAI, ThinkingLevel, type GenerateContentResponse } from "@google/genai";
+import {
+  CHAT_MODE_HINTS,
+  COMPACT_PORTFOLIO_SYSTEM_PROMPT,
+  matchLocalShubhReply,
+} from "../src/lib/shubhLocalBot";
 
-const CHAT_MODELS = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"] as const;
+const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+const GROQ_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"] as const;
 
-const PORTFOLIO_SYSTEM_INSTRUCTION = `You are **Shubh**, the dedicated portfolio AI assistant for Shubham Yadav, a Full Stack & Mobile App Developer based in Mumbai, Maharashtra, India.
-
-Identity & Style Rules:
-- Be concise, warm, technical, and helpful.
-- Only cite verified facts about Shubham Yadav:
-  - Education: B.E. in Computer Engineering, University of Mumbai (CGPA ~7.26).
-  - Stack: React, Next.js, TypeScript, Node.js, Java, Express, MongoDB, Supabase, Firebase, Flutter, Tailwind CSS, Gemini API.
-  - Featured Projects: RailGrid India (Indian Railways geospatial dataset & REST API), VoiceKhata (multilingual AI voice-first merchant ledger), BrutalAudit (AI code due-diligence engine), NetaLens (civic registry).
-  - Contact: shubhamyadavcodes@gmail.com | GitHub: github.com/134shubhamyadav
-- If asked something not in this portfolio, honestly say that detail isn't in Shubham's portfolio and share his email (shubhamyadavcodes@gmail.com).`;
-
-async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
-  const preParsed = (req as IncomingMessage & { body?: unknown }).body;
-  if (preParsed && typeof preParsed === "object") {
-    return preParsed as Record<string, unknown>;
-  }
-  if (typeof preParsed === "string") {
-    return preParsed ? (JSON.parse(preParsed) as Record<string, unknown>) : {};
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  const raw = Buffer.concat(chunks).toString("utf-8");
-  return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+interface ChatMessageInput {
+  role: "user" | "model";
+  text: string;
 }
 
-export default async function handler(req: IncomingMessage, res: ServerResponse) {
-  if (req.method !== "POST") {
-    res.statusCode = 405;
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({ error: "Method not allowed" }));
-    return;
-  }
-
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    res.statusCode = 503;
-    res.setHeader("Content-Type", "application/json");
-    res.end(
-      JSON.stringify({
-        error: "Gemini API key is not configured. Add GEMINI_API_KEY in Vercel Environment Variables.",
-      })
-    );
-    return;
-  }
-
-  try {
-    const body = await readJsonBody(req);
-    const rawMessages = Array.isArray(body.messages) ? body.messages : [];
-
-    const sanitized: Array<{ role: "user" | "model"; text: string }> = [];
-    for (const item of rawMessages.slice(-16)) {
-      if (
-        item &&
-        typeof item === "object" &&
-        "role" in item &&
-        "text" in item &&
-        (item.role === "user" || item.role === "model") &&
-        typeof item.text === "string"
-      ) {
-        const trimmed = item.text.trim().slice(0, 1600);
-        if (trimmed) {
-          sanitized.push({ role: item.role, text: trimmed });
-        }
-      }
-    }
-
-    // Ensure conversation starts with user and alternates/merges cleanly
-    const normalized: Array<{ role: "user" | "model"; text: string }> = [];
-    for (const msg of sanitized) {
-      if (normalized.length === 0 && msg.role === "model") continue;
-      const prev = normalized[normalized.length - 1];
-      if (prev && prev.role === msg.role) {
-        prev.text = `${prev.text}\n${msg.text}`;
-      } else {
-        normalized.push({ ...msg });
-      }
-    }
-
-    const lastMsg = normalized[normalized.length - 1];
-    if (!lastMsg || lastMsg.role !== "user") {
-      res.statusCode = 400;
-      res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify({ error: "Please provide a message." }));
-      return;
-    }
-
-    const history = normalized.slice(0, -1).map((m) => ({
-      role: m.role,
-      parts: [{ text: m.text }],
-    }));
-
-    const ai = new GoogleGenAI({ apiKey });
-    let stream: AsyncGenerator<GenerateContentResponse> | null = null;
-    let lastErr: unknown = null;
-
-    for (const modelName of CHAT_MODELS) {
-      try {
-        const chat = ai.chats.create({
-          model: modelName,
-          history,
-          config: {
-            systemInstruction: PORTFOLIO_SYSTEM_INSTRUCTION,
-            ...(modelName === "gemini-4-hydrogen"
-              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-              : {}),
-          },
-        });
-        stream = await chat.sendMessageStream({ message: lastMsg.text });
-        break;
-      } catch (err) {
-        lastErr = err;
-        const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
-        if (msg.includes("503") || msg.includes("unavailable") || msg.includes("high demand")) {
-          continue;
-        }
-        throw err;
-      }
-    }
-
-    if (!stream) {
-      throw lastErr ?? new Error("No available Gemini model.");
-    }
-
-    res.statusCode = 200;
-    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-    res.setHeader("Cache-Control", "no-cache, no-transform");
-    res.setHeader("Connection", "keep-alive");
-
-    for await (const chunk of stream) {
-      if (chunk.text) {
-        res.write(`data: ${JSON.stringify({ text: chunk.text })}\n\n`);
-      }
-    }
-    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-    res.end();
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed to generate reply.";
-    if (!res.headersSent) {
-      res.statusCode = 500;
-      res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify({ error: msg }));
+function normalizeHistory(raw: ChatMessageInput[]): ChatMessageInput[] {
+  const normalized: ChatMessageInput[] = [];
+  for (const item of raw) {
+    if (normalized.length === 0 && item.role !== "user") continue;
+    const prev = normalized[normalized.length - 1];
+    if (prev && prev.role === item.role) {
+      prev.text = `${prev.text}\n${item.text}`;
     } else {
-      res.write(`data: ${JSON.stringify({ error: msg })}\n\n`);
-      res.end();
+      normalized.push({ ...item });
     }
   }
+  return normalized.slice(-6);
+}
+
+function sseResponseFromText(text: string): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text })}\n\n`));
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true })}\n\n`));
+      controller.close();
+    },
+  });
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+    },
+  });
+}
+
+const RATE_WINDOW_MS = 5 * 60 * 1000;
+const RATE_MAX_REQUESTS = 25;
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function allowRequest(ip: string): boolean {
+  const now = Date.now();
+  const entry = rateBuckets.get(ip);
+  if (!entry || now > entry.resetAt) {
+    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= RATE_MAX_REQUESTS) return false;
+  entry.count += 1;
+  return true;
+}
+
+export async function POST(request: Request): Promise<Response> {
+  let body: { messages?: unknown; mode?: unknown };
+  try {
+    body = (await request.json()) as { messages?: unknown; mode?: unknown };
+  } catch {
+    return Response.json({ error: "Invalid request payload." }, { status: 400 });
+  }
+
+  if (!Array.isArray(body?.messages) || body.messages.length === 0) {
+    return Response.json({ error: "Please provide a message." }, { status: 400 });
+  }
+
+  const sanitized: ChatMessageInput[] = [];
+  for (const item of body.messages.slice(-10)) {
+    if (
+      item &&
+      typeof item === "object" &&
+      "role" in item &&
+      "text" in item &&
+      (item.role === "user" || item.role === "model") &&
+      typeof item.text === "string"
+    ) {
+      const trimmed = item.text.trim().slice(0, 800);
+      if (trimmed) sanitized.push({ role: item.role, text: trimmed });
+    }
+  }
+
+  const normalized = normalizeHistory(sanitized);
+  const lastMsg = normalized[normalized.length - 1];
+  if (!lastMsg || lastMsg.role !== "user") {
+    return Response.json(
+      { error: "The latest message must be from the user." },
+      { status: 400 }
+    );
+  }
+
+  // Zero-token fast path for greetings, small talk & verified portfolio FAQs
+  const instantReply = matchLocalShubhReply(lastMsg.text);
+  if (instantReply) {
+    return sseResponseFromText(instantReply);
+  }
+
+  const forwarded = request.headers.get("x-forwarded-for") || "unknown";
+  const clientIp = forwarded.split(",")[0]?.trim() || "unknown";
+  if (!allowRequest(clientIp)) {
+    return Response.json(
+      {
+        error:
+          "You've sent several messages quickly. Please wait a couple of minutes before asking again.",
+      },
+      { status: 429 }
+    );
+  }
+
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+  if (!groqKey) {
+    return Response.json(
+      { error: "AI backend key is not configured on the server." },
+      { status: 503 }
+    );
+  }
+
+  const modeKey =
+    typeof body.mode === "string" && body.mode in CHAT_MODE_HINTS
+      ? body.mode
+      : "overview";
+  const systemPrompt = `${COMPACT_PORTFOLIO_SYSTEM_PROMPT}\n${CHAT_MODE_HINTS[modeKey]}`;
+
+  const groqMessages = [
+    { role: "system", content: systemPrompt },
+    ...normalized.map((m) => ({
+      role: m.role === "model" ? "assistant" : "user",
+      content: m.text.slice(0, 600),
+    })),
+  ];
+
+  let upstreamRes: Response | null = null;
+  for (const model of GROQ_MODELS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 14000);
+    try {
+      const res = await fetch(GROQ_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${groqKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: groqMessages,
+          stream: true,
+          temperature: 0.45,
+          max_tokens: 320,
+        }),
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timer));
+
+      if (res.ok && res.body) {
+        upstreamRes = res;
+        break;
+      }
+      if (res.status === 429 || res.status === 503) {
+        continue;
+      }
+      return Response.json(
+        { error: "Unable to complete the reply right now. Please try again." },
+        { status: res.status === 401 ? 503 : 502 }
+      );
+    } catch {
+      continue;
+    }
+  }
+
+  if (!upstreamRes || !upstreamRes.body) {
+    return Response.json(
+      { error: "The AI service is busy right now. Please try again in a moment." },
+      { status: 503 }
+    );
+  }
+
+  const upstreamBody = upstreamRes.body;
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      const reader = upstreamBody.getReader();
+      let buffer = "";
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith("data:")) continue;
+            const dataStr = trimmed.slice(5).trim();
+            if (!dataStr || dataStr === "[DONE]") continue;
+            try {
+              const parsed = JSON.parse(dataStr) as {
+                choices?: Array<{ delta?: { content?: string } }>;
+              };
+              const delta = parsed.choices?.[0]?.delta?.content;
+              if (delta) {
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify({ text: delta })}\n\n`)
+                );
+              }
+            } catch {
+              // skip partial JSON chunk
+            }
+          }
+        }
+        controller.enqueue(
+          encoder.encode(`data: ${JSON.stringify({ done: true })}\n\n`)
+        );
+      } finally {
+        reader.releaseLock();
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+    },
+  });
 }

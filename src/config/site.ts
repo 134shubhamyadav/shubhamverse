@@ -21,6 +21,7 @@ export type Project = {
   status: "Live" | "Open Source" | "In Development" | "In Progress";
   openToCollaborate?: boolean;
   image?: string;
+  imageOrientation?: "landscape" | "portrait";
   categories: ProjectCategory[];
 };
 
@@ -131,15 +132,15 @@ export const defaultSite: PortfolioConfig = {
   phone: "+91 8108748671",
   availabilityText: "Open to internships & client builds",
   tagline:
-    "Computer Engineering student in Mumbai building production full-stack platforms, civic & railway data engines, mobile apps, and multi-agent AI tools — from RailGrid India and VoiceKhata to BrutalAudit and NetaLens.",
+    "Computer Engineering student in Mumbai building full-stack platforms, civic and railway data engines, mobile apps, and AI tools like RailGrid India, VoiceKhata, BrutalAudit, and NetaLens.",
   profileImages: [
     "/assets/media/image_2e0fc25d.png",
     "/assets/media/image_33d7fc51.png",
     "/assets/media/image_40f8625f.png",
   ],
   summary: [
-    "Computer Engineering student passionate about Full Stack Development, Java, and AI-powered applications. Experienced in building real-world platforms across React, Next.js, TypeScript, Node.js, MongoDB, Supabase, Firebase, and Flutter.",
-    "Across 6+ shipped systems on GitHub — including an Indian Railways geospatial dataset & REST API, a multilingual voice merchant ledger, an AI code due-diligence engine, and a zero-fabrication civic registry — I focus on turning complex practical problems into resilient software.",
+    "Third-year Computer Engineering student with Android internship and full-stack development experience. Builds open-source and practical software using React, Next.js, TypeScript, Node.js, and databases, including products involving AI, geospatial railway data, and merchant workflows.",
+    "Across 6+ shipped systems on GitHub (including an Indian Railways geospatial dataset and REST API, a multilingual voice merchant ledger, an AI code due-diligence engine, and a civic registry), I focus on turning practical problems into reliable software.",
   ],
   professionalSkills: [
     {
@@ -232,10 +233,10 @@ export const defaultSite: PortfolioConfig = {
       blurb:
         "Completed a 90-day industry Android App Development internship building four end-to-end native Android applications in Android Studio using Java, XML, Firebase, SQLite, Room Database, and Material Design.",
       deliverables: [
-        "Chat Application — Real-time messaging app with user authentication and Firebase integration",
-        "Food Delivery App — Restaurant and menu browsing, cart management, and end-to-end order workflows",
-        "Expense Tracker — Personal finance app managing income, expenses, budgets, and SQLite / Room DB records",
-        "Music Player — Offline audio player with playlists, favorites, background playback, notification controls, equalizer, and sleep timer",
+        "Chat Application: Real-time messaging app with user authentication and Firebase integration",
+        "Food Delivery App: Restaurant and menu browsing, cart management, Cloud Firestore, and Razorpay checkout",
+        "Expense Tracker: Personal finance app managing income, expenses, budgets, SQLite, and MPAndroidChart",
+        "Music Player: Local audio player with playlists, background playback, Android MediaPlayer, and SQLite",
       ],
       certificateId: "BHPL-2026-111337",
       certificateDate: "26/08/2026",
@@ -286,18 +287,18 @@ export const defaultSite: PortfolioConfig = {
   certificates: [
     {
       id: "bright-hub-aad-2026",
-      title: "Android App Development Internship — Certificate of Completion",
+      title: "Android App Development Internship (Certificate of Completion)",
       issuer: "Bright Hub Private Limited (MSME)",
       focus: "90-Day Android App Development · Java, XML, Firebase, SQLite & Room DB",
       summary:
-        "Awarded upon completing the 90-day Android App Development internship (25 May – 24 August 2026) after delivering four native Android applications.",
+        "Awarded upon completing the 90-day Android App Development internship (25 May - 24 August 2026) after delivering four native Android applications.",
       credentialId: "BHPL-2026-111337",
       issueDate: "26/08/2026",
       image: "/assets/media/image_efa026f1.png",
     },
     {
       id: "inamigos-web-dev-2026",
-      title: "Web Development Internship — Certificate of Internship",
+      title: "Web Development Internship (Certificate of Internship)",
       issuer: "InAmigos Foundation (IAF)",
       focus: "Responsive Front-End Web Development · 01 Jul – 14 Jul 2026",
       summary:
@@ -361,7 +362,8 @@ export const defaultSite: PortfolioConfig = {
       featured: true,
       status: "Live",
       openToCollaborate: true,
-      image: "/src/assets/images/project_railgrid_india_1796995052740.jpg",
+      image: "/assets/projects/railgrid-india.png",
+      imageOrientation: "landscape",
       categories: ["Full Stack", "Data & Civic"],
     },
     {
@@ -388,7 +390,8 @@ export const defaultSite: PortfolioConfig = {
       featured: true,
       status: "Live",
       openToCollaborate: true,
-      image: "/src/assets/images/project_voicekhata_1796991828373.jpg",
+      image: "/assets/projects/voicekhata.png",
+      imageOrientation: "portrait",
       categories: ["Full Stack", "Mobile", "AI/ML"],
     },
     {
@@ -414,7 +417,7 @@ export const defaultSite: PortfolioConfig = {
       featured: true,
       status: "In Development",
       openToCollaborate: true,
-      image: "/src/assets/images/project_brutalaudit_code_1796995058508.jpg",
+      image: "/assets/projects/brutalaudit.jpg",
       categories: ["Full Stack", "AI/ML"],
     },
     {
@@ -425,7 +428,7 @@ export const defaultSite: PortfolioConfig = {
       blurb:
         "Independent, non-partisan civic-information platform organizing electoral rosters, Form 26 affidavit summaries, Urban Local Body directories, and primary source citations across all 28 States and 8 Union Territories.",
       highlights: [
-        "Strict Nullability & Zero-Fabrication standard — missing official records explicitly stay null",
+        "Strict Nullability & Zero-Fabrication standard: missing official records explicitly stay null",
         "Structured coverage spanning all 28 States and 8 Union Territories with verifiable source citations",
         "Type-safe TypeScript data architecture built for transparent public-representative lookup",
       ],
@@ -440,7 +443,7 @@ export const defaultSite: PortfolioConfig = {
       featured: true,
       status: "In Development",
       openToCollaborate: true,
-      image: "/src/assets/images/project_netalens_civic_1796995054962.jpg",
+      image: "/assets/projects/netalens.jpg",
       categories: ["Data & Civic", "Frontend"],
     },
     {
@@ -466,7 +469,8 @@ export const defaultSite: PortfolioConfig = {
       featured: false,
       status: "Open Source",
       openToCollaborate: true,
-      image: "/src/assets/images/project_advenza_travel_1796995053834.jpg",
+      image: "/assets/projects/advenza.png",
+      imageOrientation: "landscape",
       categories: ["Full Stack", "AI/ML"],
     },
     {
@@ -492,7 +496,7 @@ export const defaultSite: PortfolioConfig = {
       featured: false,
       status: "Open Source",
       openToCollaborate: true,
-      image: "/src/assets/images/project_negotiate_1796991832776.jpg",
+      image: "/assets/projects/negotiate.jpg",
       categories: ["Frontend", "Data & Civic"],
     },
   ],
