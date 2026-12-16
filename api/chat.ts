@@ -372,12 +372,18 @@ export async function OPTIONS(): Promise<Response> {
 
 export async function POST(request: Request): Promise<Response> {
   try {
-    let body: { messages?: unknown; mode?: unknown; privateMode?: unknown };
+    let body: {
+      messages?: unknown;
+      mode?: unknown;
+      privateMode?: unknown;
+      preferGroq?: unknown;
+    };
     try {
       body = (await request.json()) as {
         messages?: unknown;
         mode?: unknown;
         privateMode?: unknown;
+        preferGroq?: unknown;
       };
     } catch {
       return Response.json(
@@ -422,23 +428,16 @@ export async function POST(request: Request): Promise<Response> {
         ? body.mode
         : "overview";
     const privateMode = Boolean(body.privateMode) || modeKey === "mentor";
+    const clientPreferGroq = Boolean(body.preferGroq);
 
-    // Sliding-window limit: 15 AI requests per 2 hours per client IP
+    // Messages 1-15 per 2hr window use Gemini first; after 15, seamlessly continue on unlimited Groq API
     const forwarded = request.headers.get("x-forwarded-for") || "unknown";
     const clientIp = forwarded.split(",")[0]?.trim() || "unknown";
-    if (!privateMode) {
+    let useGroqPrimary = clientPreferGroq;
+    if (!privateMode && !clientPreferGroq) {
       const limitCheck = allowRequest(clientIp);
       if (!limitCheck.allowed) {
-        const resetLabel =
-          limitCheck.resetMinutes >= 60
-            ? `${Math.ceil(limitCheck.resetMinutes / 60)} hr`
-            : `${limitCheck.resetMinutes} min`;
-        return Response.json(
-          {
-            error: `You've reached the 15-message AI limit for this 2-hour window. Quota resets in about ${resetLabel}.`,
-          },
-          { status: 429 }
-        );
+        useGroqPrimary = true;
       }
     }
 
@@ -465,8 +464,19 @@ export async function POST(request: Request): Promise<Response> {
 
     const failures: string[] = [];
 
-    // 1. Primary: Gemini streaming (instant fallback to Groq on any failure)
-    if (geminiKey) {
+    // Tier 2 (After 15 messages): Unlimited Groq primary (falls back to Gemini only if Groq is missing/down)
+    if (useGroqPrimary && groqKey) {
+      const groqRes = await tryGroqStream(
+        groqKey,
+        systemPrompt,
+        normalized,
+        failures
+      );
+      if (groqRes) return groqRes;
+    }
+
+    // Tier 1 (Messages 1-15): Gemini primary -> Instant fallback to Groq
+    if (geminiKey && (!useGroqPrimary || !groqKey)) {
       const geminiRes = await tryGeminiStream(
         geminiKey,
         systemPrompt,
@@ -476,8 +486,8 @@ export async function POST(request: Request): Promise<Response> {
       if (geminiRes) return geminiRes;
     }
 
-    // 2. Instant Secondary Fallback: Groq streaming
-    if (groqKey) {
+    // Instant Secondary Fallback: Groq streaming if Gemini failed
+    if (groqKey && !useGroqPrimary) {
       const groqRes = await tryGroqStream(
         groqKey,
         systemPrompt,

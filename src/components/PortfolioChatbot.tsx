@@ -732,25 +732,10 @@ export function PortfolioChatbot({
       return;
     }
 
-    // Per-device 15 AI messages / 2 hours limit (shared across all tabs via localStorage)
+    // Messages 1-15 per 2hr use Gemini first; after 15, continue unlimited via Groq API
     const quota = checkDeviceQuota();
-    if (!privateMode && !quota.allowed) {
-      const resetLabel =
-        quota.resetInMinutes >= 60
-          ? `${Math.ceil(quota.resetInMinutes / 60)} hr`
-          : `${quota.resetInMinutes} min`;
-      try {
-        await typeOutReply(
-          `You've used all **${quota.limit} AI messages** for this 2-hour window on this device. Your quota resets in about **${resetLabel}**. Quick portfolio FAQs still work anytime, or feel free to message me directly from the Contact section.`,
-          controller.signal
-        );
-      } finally {
-        setStreaming(false);
-      }
-      return;
-    }
-
-    if (!privateMode) {
+    const preferGroq = !privateMode && !quota.geminiAllowed;
+    if (!privateMode && quota.geminiAllowed) {
       consumeDeviceQuota();
     }
 
@@ -788,6 +773,7 @@ export function PortfolioChatbot({
           messages: payload,
           mode: topic === "projects" ? "technical" : topic,
           privateMode,
+          preferGroq,
         }),
         signal: controller.signal,
       });
