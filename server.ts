@@ -23,10 +23,32 @@ const isProduction = process.env.NODE_ENV === "production";
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"] as const;
 const GEMINI_PRIMARY_MODELS = [
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
+  "gemini-4-hydrogen",
   "gemini-3.5-flash-lite",
+  "gemini-3.8-flash",
 ] as const;
+
+function cleanEnvKey(value: string | undefined): string {
+  return (value ?? "").trim().replace(/^["']+|["']+$/g, "").trim();
+}
+
+function getMumbaiTimeContext(): string {
+  try {
+    const formatted = new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }).format(new Date());
+    return `Current live date & time in Mumbai (IST): ${formatted}`;
+  } catch {
+    return "";
+  }
+}
 
 const CHAT_CACHE_TTL_MS = 15 * 60 * 1000;
 const CHAT_CACHE_MAX_ENTRIES = 100;
@@ -52,9 +74,14 @@ function setCachedChatReply(key: string, text: string): void {
 }
 
 function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = cleanEnvKey(
+    process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY
+  );
   if (!apiKey) return null;
-  return new GoogleGenAI({ apiKey });
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { "User-Agent": "aistudio-build" } },
+  });
 }
 
 function formatApiError(err: unknown): { status: number; message: string } {
@@ -801,7 +828,10 @@ async function startServer() {
     const basePrompt = privateMode
       ? PRIVATE_MENTOR_SYSTEM_PROMPT
       : COMPACT_PORTFOLIO_SYSTEM_PROMPT;
-    const systemInstruction = `${basePrompt}\n${CHAT_MODE_HINTS[modeKey]}`;
+    const liveTimeLine = getMumbaiTimeContext();
+    const systemInstruction = [basePrompt, CHAT_MODE_HINTS[modeKey], liveTimeLine]
+      .filter(Boolean)
+      .join("\n");
 
     const sanitized: ChatMessageInput[] = [];
     for (const item of body.messages.slice(-10)) {
@@ -889,7 +919,7 @@ async function startServer() {
       }
 
       // 5. Instant Fallback: Ultra-fast Groq streaming if Gemini failed or isn't configured
-      const groqKey = process.env.GROQ_API_KEY?.trim();
+      const groqKey = cleanEnvKey(process.env.GROQ_API_KEY);
       if (groqKey && !res.headersSent) {
         const groqReply = await streamFromGroq(
           groqKey,

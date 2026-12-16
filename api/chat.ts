@@ -8,10 +8,32 @@
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"] as const;
 const GEMINI_PRIMARY_MODELS = [
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash",
+  "gemini-4-hydrogen",
+  "gemini-3.5-flash-lite",
+  "gemini-3.8-flash",
 ] as const;
+
+function cleanEnvKey(value: string | undefined): string {
+  return (value ?? "").trim().replace(/^["']+|["']+$/g, "").trim();
+}
+
+function getMumbaiTimeContext(): string {
+  try {
+    const formatted = new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }).format(new Date());
+    return `Current live date & time in Mumbai (IST): ${formatted}`;
+  } catch {
+    return "";
+  }
+}
 
 const CHAT_MODE_HINTS: Record<string, string> = {
   overview: "Tone: natural, warm, direct, conversational first-person as Shubham.",
@@ -111,7 +133,8 @@ function allowRequest(ip: string): { allowed: boolean; resetMinutes: number } {
 async function tryGeminiStream(
   geminiKey: string,
   systemPrompt: string,
-  normalized: ChatMessageInput[]
+  normalized: ChatMessageInput[],
+  failures: string[]
 ): Promise<Response | null> {
   const contents = normalized.map((m) => ({
     role: m.role === "model" ? "model" : "user",
@@ -128,7 +151,10 @@ async function tryGeminiStream(
 
       const upstream = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "User-Agent": "aistudio-build",
+        },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
@@ -141,6 +167,11 @@ async function tryGeminiStream(
       }).finally(() => clearTimeout(timer));
 
       if (!upstream.ok || !upstream.body) {
+        const errBody = await upstream.text().catch(() => "");
+        failures.push(`gemini:${model}:${upstream.status}:${errBody.slice(0, 120)}`);
+        if (upstream.status === 401 || upstream.status === 403) {
+          return null;
+        }
         continue;
       }
 
@@ -167,12 +198,14 @@ async function tryGeminiStream(
                 try {
                   const parsed = JSON.parse(dataStr) as {
                     candidates?: Array<{
-                      content?: { parts?: Array<{ text?: string }> };
+                      content?: {
+                        parts?: Array<{ text?: string; thought?: boolean }>;
+                      };
                     }>;
                   };
                   const parts = parsed.candidates?.[0]?.content?.parts ?? [];
                   for (const part of parts) {
-                    if (part.text) {
+                    if (part.text && !part.thought) {
                       ctrl.enqueue(
                         encoder.encode(
                           `data: ${JSON.stringify({ text: part.text })}\n\n`
@@ -202,7 +235,10 @@ async function tryGeminiStream(
           "Cache-Control": "no-cache, no-transform",
         },
       });
-    } catch {
+    } catch (err) {
+      failures.push(
+        `gemini:${model}:${err instanceof Error ? err.message : "network"}`
+      );
       continue;
     }
   }
@@ -213,7 +249,8 @@ async function tryGeminiStream(
 async function tryGroqStream(
   groqKey: string,
   systemPrompt: string,
-  normalized: ChatMessageInput[]
+  normalized: ChatMessageInput[],
+  failures: string[]
 ): Promise<Response | null> {
   const groqMessages = [
     { role: "system", content: systemPrompt },
@@ -231,6 +268,7 @@ async function tryGroqStream(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "User-Agent": "shubham-portfolio/1.0",
           Authorization: `Bearer ${groqKey}`,
         },
         body: JSON.stringify({
@@ -244,6 +282,8 @@ async function tryGroqStream(
       }).finally(() => clearTimeout(timer));
 
       if (!upstream.ok || !upstream.body) {
+        const errBody = await upstream.text().catch(() => "");
+        failures.push(`groq:${model}:${upstream.status}:${errBody.slice(0, 120)}`);
         if (upstream.status === 401 || upstream.status === 403) {
           return null;
         }
@@ -304,7 +344,10 @@ async function tryGroqStream(
           "Cache-Control": "no-cache, no-transform",
         },
       });
-    } catch {
+    } catch (err) {
+      failures.push(
+        `groq:${model}:${err instanceof Error ? err.message : "network"}`
+      );
       continue;
     }
   }
@@ -314,9 +357,9 @@ async function tryGroqStream(
 
 export async function GET(): Promise<Response> {
   const geminiReady = Boolean(
-    (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim()
+    cleanEnvKey(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY)
   );
-  const groqReady = Boolean((process.env.GROQ_API_KEY || "").trim());
+  const groqReady = Boolean(cleanEnvKey(process.env.GROQ_API_KEY));
   return Response.json(
     { ok: true, providers: { gemini: geminiReady, groq: groqReady } },
     { status: 200 }
@@ -400,14 +443,15 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const basePrompt = privateMode ? MENTOR_SYSTEM_PROMPT : PUBLIC_SYSTEM_PROMPT;
-    const systemPrompt = `${basePrompt}\n${CHAT_MODE_HINTS[modeKey]}`;
+    const liveTimeLine = getMumbaiTimeContext();
+    const systemPrompt = [basePrompt, CHAT_MODE_HINTS[modeKey], liveTimeLine]
+      .filter(Boolean)
+      .join("\n");
 
-    const geminiKey = (
-      process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_API_KEY ||
-      ""
-    ).trim();
-    const groqKey = (process.env.GROQ_API_KEY || "").trim();
+    const geminiKey = cleanEnvKey(
+      process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY
+    );
+    const groqKey = cleanEnvKey(process.env.GROQ_API_KEY);
 
     if (!geminiKey && !groqKey) {
       return Response.json(
@@ -419,21 +463,31 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
+    const failures: string[] = [];
+
     // 1. Primary: Gemini streaming (instant fallback to Groq on any failure)
     if (geminiKey) {
       const geminiRes = await tryGeminiStream(
         geminiKey,
         systemPrompt,
-        normalized
+        normalized,
+        failures
       );
       if (geminiRes) return geminiRes;
     }
 
     // 2. Instant Secondary Fallback: Groq streaming
     if (groqKey) {
-      const groqRes = await tryGroqStream(groqKey, systemPrompt, normalized);
+      const groqRes = await tryGroqStream(
+        groqKey,
+        systemPrompt,
+        normalized,
+        failures
+      );
       if (groqRes) return groqRes;
     }
+
+    console.error("Shubh AI provider failure:", failures.join(" | "));
 
     return Response.json(
       {
