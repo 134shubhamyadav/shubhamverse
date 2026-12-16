@@ -814,6 +814,7 @@ async function startServer() {
       messages?: unknown;
       mode?: unknown;
       privateMode?: unknown;
+      preferGroq?: unknown;
     };
     if (!Array.isArray(body?.messages) || body.messages.length === 0) {
       res.status(400).json({ error: "Please provide a message." });
@@ -886,26 +887,37 @@ async function startServer() {
       }
     }
 
-    // 3. Rate limit only actual LLM calls (15 per 2 hours per device/IP)
+    // 3. Messages 1-15 per 2hr use Gemini first; after 15, continue unlimited on Groq API
     const clientIp = req.ip || req.socket.remoteAddress || "unknown";
-    if (!privateMode) {
+    const clientPreferGroq = Boolean(body.preferGroq);
+    let useGroqPrimary = clientPreferGroq;
+    if (!privateMode && !clientPreferGroq) {
       const limitCheck = checkRateLimit(clientIp);
       if (!limitCheck.allowed) {
-        const resetLabel =
-          limitCheck.resetMinutes >= 60
-            ? `${Math.ceil(limitCheck.resetMinutes / 60)} hr`
-            : `${limitCheck.resetMinutes} min`;
-        res.status(429).json({
-          error: `You've reached the 15-message AI limit for this 2-hour window. Quota resets in about ${resetLabel}.`,
-        });
-        return;
+        useGroqPrimary = true;
       }
     }
 
     try {
-      // 4. Primary: Gemini streaming (instant fallback to Groq on ANY error)
+      const groqKey = cleanEnvKey(process.env.GROQ_API_KEY);
       const ai = getGeminiClient();
-      if (ai) {
+
+      // Tier 2 (After 15 messages): Unlimited Groq API directly
+      if (useGroqPrimary && groqKey) {
+        const groqReply = await streamFromGroq(
+          groqKey,
+          systemInstruction,
+          normalized,
+          res
+        );
+        if (groqReply !== null) {
+          if (cacheKey) setCachedChatReply(cacheKey, groqReply);
+          return;
+        }
+      }
+
+      // Tier 1 (Messages 1-15): Primary Gemini streaming (instant fallback to Groq on error)
+      if (ai && (!useGroqPrimary || !groqKey)) {
         const geminiReply = await streamFromGemini(
           ai,
           systemInstruction,
@@ -918,9 +930,8 @@ async function startServer() {
         }
       }
 
-      // 5. Instant Fallback: Ultra-fast Groq streaming if Gemini failed or isn't configured
-      const groqKey = cleanEnvKey(process.env.GROQ_API_KEY);
-      if (groqKey && !res.headersSent) {
+      // Instant Fallback: Ultra-fast Groq streaming if Gemini failed
+      if (groqKey && !res.headersSent && !useGroqPrimary) {
         const groqReply = await streamFromGroq(
           groqKey,
           systemInstruction,

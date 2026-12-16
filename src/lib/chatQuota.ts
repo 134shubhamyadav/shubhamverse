@@ -1,8 +1,9 @@
 /**
- * Per-device sliding-window quota manager for Shubh AI.
- * Persists across all browser tabs on the same device via localStorage
- * so visitors get 15 AI responses per 2 hours while zero-token internal memory
- * responses remain unlimited.
+ * Per-device sliding-window Gemini quota tracker for Shubh AI.
+ * - Messages 1-15 within 2 hours use Gemini (with Groq fallback on error).
+ * - After 15 messages, Shubh AI switches seamlessly to Groq API (unlimited)
+ *   so visitors are never blocked from continuing the conversation.
+ * - Zero-token verified internal memory answers never consume Gemini quota.
  */
 
 export const DEVICE_AI_LIMIT = 15;
@@ -36,6 +37,8 @@ function writeTimestamps(timestamps: number[]): void {
 
 export interface DeviceQuotaStatus {
   allowed: boolean;
+  geminiAllowed: boolean;
+  usingGroqUnlimited: boolean;
   used: number;
   remaining: number;
   limit: number;
@@ -52,9 +55,12 @@ export function checkDeviceQuota(): DeviceQuotaStatus {
   const oldest = valid[0];
   const resetMs = oldest ? Math.max(0, DEVICE_WINDOW_MS - (now - oldest)) : 0;
   const resetInMinutes = Math.max(1, Math.ceil(resetMs / 60000));
+  const geminiAllowed = used < DEVICE_AI_LIMIT;
 
   return {
-    allowed: used < DEVICE_AI_LIMIT,
+    allowed: true,
+    geminiAllowed,
+    usingGroqUnlimited: !geminiAllowed,
     used,
     remaining,
     limit: DEVICE_AI_LIMIT,
@@ -65,17 +71,22 @@ export function checkDeviceQuota(): DeviceQuotaStatus {
 export function consumeDeviceQuota(): DeviceQuotaStatus {
   const now = Date.now();
   const valid = readTimestamps(now);
-  valid.push(now);
-  writeTimestamps(valid);
+  if (valid.length < DEVICE_AI_LIMIT) {
+    valid.push(now);
+    writeTimestamps(valid);
+  }
 
   const used = valid.length;
   const remaining = Math.max(0, DEVICE_AI_LIMIT - used);
   const oldest = valid[0];
   const resetMs = oldest ? Math.max(0, DEVICE_WINDOW_MS - (now - oldest)) : 0;
   const resetInMinutes = Math.max(1, Math.ceil(resetMs / 60000));
+  const geminiAllowed = used < DEVICE_AI_LIMIT;
 
   return {
-    allowed: used < DEVICE_AI_LIMIT,
+    allowed: true,
+    geminiAllowed,
+    usingGroqUnlimited: !geminiAllowed,
     used,
     remaining,
     limit: DEVICE_AI_LIMIT,
