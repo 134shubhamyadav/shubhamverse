@@ -24,28 +24,30 @@ interface PortfolioContextValue {
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
 function parseHashRoute(): { route: RouteKey; anchor?: string } {
+  const raw = window.location.hash.replace(/^#\/?/, "");
+  if (raw) {
+    const [pathPart, anchorPart] = raw.split("#");
+    if (
+      pathPart === "projects" ||
+      pathPart === "background" ||
+      pathPart === "skills" ||
+      pathPart === "contact" ||
+      pathPart === "shubh"
+    ) {
+      return { route: pathPart, anchor: anchorPart };
+    }
+    if (
+      ["about", "projects", "background", "certificates", "skills", "github", "quotes", "contact"].includes(
+        pathPart
+      )
+    ) {
+      return { route: "home", anchor: pathPart };
+    }
+    return { route: "home" };
+  }
   const pathname = window.location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
   if (pathname === "shubh") {
     return { route: "shubh" };
-  }
-  const raw = window.location.hash.replace(/^#\/?/, "");
-  if (!raw) return { route: "home" };
-  const [pathPart, anchorPart] = raw.split("#");
-  if (
-    pathPart === "projects" ||
-    pathPart === "background" ||
-    pathPart === "skills" ||
-    pathPart === "contact" ||
-    pathPart === "shubh"
-  ) {
-    return { route: pathPart, anchor: anchorPart };
-  }
-  if (
-    ["about", "projects", "background", "certificates", "skills", "github", "quotes", "contact"].includes(
-      pathPart
-    )
-  ) {
-    return { route: "home", anchor: pathPart };
   }
   return { route: "home" };
 }
@@ -247,8 +249,16 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         ? `#/${nextRoute}#${anchorId}`
         : `#/${nextRoute}`;
 
-    if (window.location.hash !== nextHash) {
-      window.history.pushState(null, "", nextHash || window.location.pathname);
+    const cleanPathname =
+      window.location.pathname.replace(/\/+$/, "").toLowerCase() === "/shubh" &&
+      nextRoute !== "shubh"
+        ? "/"
+        : window.location.pathname;
+    const targetUrl = `${cleanPathname}${nextHash}`;
+    const currentUrl = `${window.location.pathname}${window.location.hash}`;
+
+    if (currentUrl !== targetUrl) {
+      window.history.pushState(null, "", targetUrl);
     }
 
     if (anchorId) {
