@@ -180,9 +180,9 @@ export function Hero({
         <UnicornMeshCanvas />
       </div>
 
-      <Container className="relative z-10 pt-10 pb-14 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-20">
+      <Container className="relative z-10 pt-6 pb-8 sm:pt-8 sm:pb-10 lg:pt-9 lg:pb-12">
         {/* Asymmetric Split-Screen Hero */}
-        <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12 lg:gap-10">
+        <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-9">
           {/* Left Column: Expressive Bricolage Grotesque Typography & Recruiter CTAs */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -208,11 +208,11 @@ export function Hero({
               </span>
             </div>
 
-            <h1 className="mt-5 font-display text-[46px] sm:text-[62px] lg:text-[74px] font-bold leading-[0.95] tracking-[-0.038em] text-[var(--fg)] text-balance">
+            <h1 className="mt-4 font-display text-[44px] sm:text-[58px] lg:text-[70px] font-bold leading-[0.95] tracking-[-0.038em] text-[var(--fg)] text-balance">
               <SplitHeadline text={site.name} />
             </h1>
 
-            <div className="mt-4 flex min-h-[46px] sm:min-h-[30px] items-start sm:items-center gap-3 py-0.5">
+            <div className="mt-3.5 flex min-h-[42px] sm:min-h-[28px] items-start sm:items-center gap-3 py-0.5">
               <span
                 aria-hidden="true"
                 className="mt-[0.62em] sm:mt-0 h-[2px] w-7 shrink-0 rounded-full bg-[var(--accent)]"
@@ -231,12 +231,12 @@ export function Hero({
               </AnimatePresence>
             </div>
 
-            <p className="mt-5 max-w-2xl text-[15.5px] sm:text-[16.5px] leading-[1.72] text-[var(--muted)]">
+            <p className="mt-3.5 max-w-2xl text-[15px] sm:text-[16px] leading-[1.68] text-[var(--muted)]">
               {site.tagline}
             </p>
 
             {/* Primary Recruiter Action Row: Explore Projects · Resume PDF · Contact */}
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <Magnetic strength={0.18}>
                 <button
                   type="button"
@@ -286,6 +286,53 @@ export function Hero({
                 <TextScramble text={site.email} />
               </button>
             </div>
+
+            {/* Fast Recruiter Section Jump Links */}
+            <nav
+              aria-label="Quick recruiter shortcuts"
+              className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[var(--soft)]"
+            >
+              <span className="text-[var(--muted)]">Jump to:</span>
+              <button
+                type="button"
+                onClick={() => navigate("home", "experience-list")}
+                className="transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
+              >
+                Internships
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => navigate("home", "education")}
+                className="transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
+              >
+                CGPA &amp; Education
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => navigate("home", "skills")}
+                className="transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
+              >
+                Tech Stack
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => navigate("home", "certificates")}
+                className="transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
+              >
+                Certificates
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => navigate("shubh")}
+                className="font-medium text-[var(--fg)] transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
+              >
+                Ask Shubh AI
+              </button>
+            </nav>
           </motion.div>
 
           {/* Right Column: Adaptive Lazy 3D Stage + Crossfade Portrait Card */}
@@ -296,7 +343,7 @@ export function Hero({
             transition={{ duration: 0.6, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
             className="lg:col-span-5"
           >
-            <div className="surface-elevated relative flex h-full min-h-[390px] sm:min-h-[460px] lg:min-h-[490px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)]/85 p-6 sm:p-8 backdrop-blur-md">
+            <div className="surface-elevated relative flex h-full min-h-[340px] sm:min-h-[400px] lg:min-h-[430px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)]/85 p-5 sm:p-6 backdrop-blur-md">
               <CornerMarks />
 
               {/* Studio glow + kinetic orbital animation on mobile / Three.js 3D stage on desktop */}
@@ -479,29 +526,83 @@ export function Hero({
           </motion.div>
         </div>
 
-        {/* Full-Width 4-Column KPI Strip below the Hero Split */}
+        {/* Full-Width Recruiter Executive Strip below the Hero Split */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
-          className="mt-10 grid grid-cols-2 gap-4 rounded-2xl border border-[var(--line)] bg-[var(--card)]/85 p-5 sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-[var(--line)] sm:p-6 backdrop-blur-sm"
+          className="mt-7 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)]/90 backdrop-blur-sm"
         >
-          {site.highlights.map((item, idx) => (
-            <div
-              key={item.label}
-              className={idx === 0 ? "sm:pr-6" : "sm:px-6"}
-            >
-              <p className="font-display text-[26px] sm:text-[30px] font-bold leading-none tracking-tight text-[var(--fg)]">
-                <RollingMetric value={item.value} />
+          <div className="grid grid-cols-2 divide-y divide-[var(--line)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            {site.highlights.map((item, idx) => {
+              const targetAnchor =
+                idx === 0
+                  ? "experience-list"
+                  : idx === 1
+                  ? "education"
+                  : idx === 2
+                  ? "projects"
+                  : "certificates";
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => navigate("home", targetAnchor)}
+                  className={`group p-4 text-left transition-colors hover:bg-[var(--hover)]/65 sm:p-5 cursor-pointer ${
+                    idx % 2 === 1 ? "border-l border-[var(--line)] sm:border-l-0" : ""
+                  }`}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="font-display text-[25px] sm:text-[29px] font-bold leading-none tracking-tight tabular-nums text-[var(--fg)] transition-colors group-hover:text-[var(--accent)]">
+                      <RollingMetric value={item.value} />
+                    </p>
+                    <ArrowDownRight className="size-3.5 shrink-0 text-[var(--soft)] opacity-0 transition-all group-hover:translate-x-0.5 group-hover:translate-y-0.5 group-hover:text-[var(--accent)] group-hover:opacity-100" />
+                  </div>
+                  <p className="mt-1.5 text-[12.5px] font-medium text-[var(--fg)]/90">
+                    {item.label}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[10.5px] text-[var(--soft)]">
+                    {item.context}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 divide-y divide-[var(--line)] border-t border-[var(--line)] bg-[var(--bg)]/45 text-[12px] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+            <div className="px-4 py-3 sm:px-5">
+              <p className="font-mono text-[10px] tracking-[0.06em] text-[var(--soft)]">
+                Education &amp; CGPA
               </p>
-              <p className="mt-2 text-[12.5px] font-medium text-[var(--fg)]/90">
-                {item.label}
-              </p>
-              <p className="mt-0.5 font-mono text-[10.5px] text-[var(--soft)]">
-                {item.context}
+              <p className="mt-0.5 font-medium text-[var(--fg)]">
+                B.E. Computer Engg (Sem VI) · CGPA {site.education.cgpa}
               </p>
             </div>
-          ))}
+            <div className="px-4 py-3 sm:px-5">
+              <p className="font-mono text-[10px] tracking-[0.06em] text-[var(--soft)]">
+                Internships
+              </p>
+              <p className="mt-0.5 font-medium text-[var(--fg)]">
+                Bright Hub (4 Android Apps) · InAmigos (Web)
+              </p>
+            </div>
+            <div className="px-4 py-3 sm:px-5">
+              <p className="font-mono text-[10px] tracking-[0.06em] text-[var(--soft)]">
+                Core Stack
+              </p>
+              <p className="mt-0.5 font-medium text-[var(--fg)]">
+                TypeScript · React · Next.js · Node · Java · AI
+              </p>
+            </div>
+            <div className="px-4 py-3 sm:px-5">
+              <p className="font-mono text-[10px] tracking-[0.06em] text-[var(--soft)]">
+                Hackathon &amp; Cloud
+              </p>
+              <p className="mt-0.5 font-medium text-[var(--fg)]">
+                Top 50 Finalist (Observability 2026) · 3 AWS
+              </p>
+            </div>
+          </div>
         </motion.div>
       </Container>
 

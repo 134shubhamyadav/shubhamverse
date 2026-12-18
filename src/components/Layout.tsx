@@ -37,8 +37,8 @@ export function SectionHeading({
   id?: string;
 }) {
   return (
-    <div id={id} className="scroll-mt-24 mb-10 sm:mb-12">
-      <div className="relative flex flex-wrap items-end justify-between gap-4 pb-5">
+    <div id={id} className="scroll-mt-24 mb-7 sm:mb-9">
+      <div className="relative flex flex-wrap items-end justify-between gap-4 pb-4">
         <div>
           <motion.div
             initial={{ opacity: 0, y: 6 }}

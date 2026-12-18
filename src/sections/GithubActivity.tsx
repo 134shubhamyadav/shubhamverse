@@ -168,7 +168,7 @@ export function GithubActivity() {
     <section
       id="github"
       aria-label="GitHub Activity"
-      className="pb-16 sm:pb-24"
+      className="pb-12 sm:pb-16"
     >
       <Container>
         <BlurReveal>

@@ -348,6 +348,7 @@ export function Projects({
   const [galleryIndex, setGalleryIndex] = useState(0);
   const [galleryDirection, setGalleryDirection] = useState<1 | -1>(1);
   const [query, setQuery] = useState("");
+  const [showAllOnHome, setShowAllOnHome] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [lightboxProject, setLightboxProject] = useState<Project | null>(null);
   const [lightboxDirection, setLightboxDirection] = useState<1 | -1>(1);
@@ -443,7 +444,7 @@ export function Projects({
   };
 
   return (
-    <section aria-label="Projects" className="py-16 sm:py-24">
+    <section aria-label="Projects" className="py-12 sm:py-16">
       <Container>
         <SectionHeading
           id="projects"
@@ -820,8 +821,12 @@ export function Projects({
             No projects match that filter.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:gap-7">
-            {filtered.map((project, idx) => {
+          <>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:gap-7">
+              {(isSearchable || selectedCategory !== "All" || showAllOnHome
+                ? filtered
+                : filtered.slice(0, 4)
+              ).map((project, idx) => {
               const isFlagship =
                 filtered.length > 1 &&
                 (idx === 0 || (idx === 1 && project.status === "Live"));
@@ -1111,7 +1116,40 @@ export function Projects({
                 </BlurReveal>
               );
             })}
-          </div>
+            </div>
+            {!isSearchable &&
+              selectedCategory === "All" &&
+              filtered.length > 4 && (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--card)]/80 px-4 py-3 sm:px-5">
+                  <span className="font-mono text-[11.5px] tabular-nums text-[var(--muted)]">
+                    {showAllOnHome
+                      ? `Showing all ${filtered.length} systems`
+                      : `Showing top 4 of ${filtered.length} systems to save scroll time`}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllOnHome((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[var(--line-strong)] bg-[var(--bg)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
+                    >
+                      <span>
+                        {showAllOnHome
+                          ? "Show Featured (4)"
+                          : `Show Remaining ${filtered.length - 4}`}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("table")}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--accent-fg)] transition-all hover:brightness-110 cursor-pointer"
+                    >
+                      <Table2 className="size-3" />
+                      <span>Compact Table ({filtered.length})</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+          </>
         )}
 
         {selectedCategory === "Mobile" && (

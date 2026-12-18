@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Award, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ArrowUpRight, Award, CheckCircle2, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Container, CornerMarks, SectionHeading } from "@/src/components/Layout";
 import { BlurReveal, SpotlightCard } from "@/src/components/MotionPrimitives";
 import { usePortfolio } from "@/src/context/PortfolioContext";
@@ -76,7 +76,7 @@ export function Background() {
   return (
     <section
       aria-label="Experience, Education and Certificates"
-      className="py-16 sm:py-24 border-t border-[var(--line)]"
+      className="py-12 sm:py-16 border-t border-[var(--line)]"
     >
       <Container>
         <SectionHeading
@@ -148,14 +148,24 @@ export function Background() {
                       </span>
                     </div>
 
-                    <h3 className="mt-2 font-serif text-[24px] leading-snug text-[var(--fg)]">
+                    <h3 className="mt-2 font-serif text-[23px] leading-snug text-[var(--fg)]">
                       {exp.role}
                     </h3>
                     <p className="mt-0.5 text-[13.5px] font-medium text-[var(--muted)]">
                       {exp.company} · {exp.location}
                     </p>
 
-                    <p className="mt-4 text-[14px] leading-relaxed text-[var(--muted)]">
+                    {exp.impactMetric && (
+                      <div className="mt-3 flex items-center gap-2 rounded-md border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-1.5 font-mono text-[11.5px] font-medium tabular-nums text-[var(--fg)]">
+                        <CheckCircle2
+                          className="size-3.5 shrink-0 text-[var(--accent)]"
+                          aria-hidden="true"
+                        />
+                        <span>{exp.impactMetric}</span>
+                      </div>
+                    )}
+
+                    <p className="mt-3.5 text-[13.5px] leading-relaxed text-[var(--muted)]">
                       {exp.blurb}
                     </p>
 
@@ -224,32 +234,36 @@ export function Background() {
               <SpotlightCard className="surface-elevated relative rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-8 transition-colors hover:border-[var(--line-strong)]">
                 <CornerMarks />
                 <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
-                  {/* Left: University Degree */}
+                  {/* Left: University Degree + Prominent CGPA Readout */}
                   <div className="lg:col-span-6">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--soft)]">
-                        Education · Undergraduate
+                      <span className="font-mono text-[11px] tracking-[0.06em] text-[var(--soft)]">
+                        Education · Undergraduate (Sem VI)
                       </span>
                       <span className="font-mono text-[11.5px] tabular-nums text-[var(--soft)]">
                         {site.education.graduation}
                       </span>
                     </div>
 
-                    <h3 className="mt-2.5 font-serif text-[25px] sm:text-[28px] leading-snug text-[var(--fg)] text-balance">
+                    <h3 className="mt-2 font-serif text-[24px] sm:text-[27px] leading-snug text-[var(--fg)] text-balance">
                       {site.education.degree}
                     </h3>
-                    <p className="mt-1.5 text-[14.5px] text-[var(--muted)]">
+                    <p className="mt-1 text-[14px] text-[var(--muted)]">
                       {site.education.institution} · {site.education.university}
                     </p>
 
-                    <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-[var(--line)] pt-4 font-mono text-[12px] tabular-nums text-[var(--muted)]">
-                      <span className="font-medium text-[var(--fg)]">
-                        CGPA ≈ {site.education.cgpa}
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--line)] pt-4">
+                      <div className="flex items-baseline gap-2.5 rounded-md border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3.5 py-2">
+                        <span className="font-display text-[22px] font-bold leading-none tabular-nums text-[var(--fg)]">
+                          {site.education.cgpa}
+                        </span>
+                        <span className="font-mono text-[11px] font-medium text-[var(--muted)]">
+                          CGPA / 10.0
+                        </span>
+                      </div>
+                      <span className="font-mono text-[12px] text-[var(--muted)]">
+                        {site.education.location}
                       </span>
-                      <span aria-hidden="true" className="text-[var(--soft)]">
-                        ·
-                      </span>
-                      <span>{site.education.location}</span>
                     </div>
                   </div>
 
