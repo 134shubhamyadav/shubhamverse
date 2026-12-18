@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
-import { ArrowDownRight, Download, FileText, Mail, RotateCw } from "lucide-react";
+import { ArrowDownRight, Download, FileText, Mail, RotateCw, Zap } from "lucide-react";
 import { Container, CornerMarks } from "@/src/components/Layout";
 import { UnicornMeshCanvas } from "@/src/components/UnicornMeshCanvas";
 import {
@@ -68,8 +68,10 @@ function useEnableHero3D(): boolean {
 
 export function Hero({
   onOpenResume,
+  onOpenBrief,
 }: {
   onOpenResume: () => void;
+  onOpenBrief?: () => void;
 }) {
   const { site, navigate, showToast } = usePortfolio();
   const [headlineIndex, setHeadlineIndex] = useState(0);
@@ -267,6 +269,17 @@ export function Hero({
                   <Download className="size-3.5" />
                 </button>
               </div>
+
+              {onOpenBrief && (
+                <button
+                  type="button"
+                  onClick={onOpenBrief}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)]/80 px-3.5 py-2.5 text-[13px] font-medium text-[var(--fg)] transition-colors hover:border-[var(--accent)]/50 hover:bg-[var(--hover)] cursor-pointer whitespace-nowrap"
+                >
+                  <Zap className="size-3.5 text-[var(--accent)]" />
+                  <span>60s Brief</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -599,7 +612,7 @@ export function Hero({
                 Hackathon &amp; Cloud
               </p>
               <p className="mt-0.5 font-medium text-[var(--fg)]">
-                Top 50 Finalist (Observability 2026) · 3 AWS
+                Top 20 (HACKVERSE) · Top 50 (Obs. 2026) · 3 AWS
               </p>
             </div>
           </div>

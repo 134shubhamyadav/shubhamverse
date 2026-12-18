@@ -10,6 +10,7 @@ import { Nav } from "@/src/components/Nav";
 import { Footer } from "@/src/components/Footer";
 import { CommandPalette } from "@/src/components/CommandPalette";
 import { ResumeModal } from "@/src/components/ResumeModal";
+import { RecruiterBriefModal } from "@/src/components/RecruiterBriefModal";
 import { PortfolioChatbot } from "@/src/components/PortfolioChatbot";
 import { SectionRail } from "@/src/components/SectionRail";
 import { MobileDock } from "@/src/components/MobileDock";
@@ -27,6 +28,7 @@ function PortfolioShell() {
   const { route, navigate, showToast, toast } = usePortfolio();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
+  const [briefOpen, setBriefOpen] = useState(false);
   const [previousRoute, setPreviousRoute] = useState<"home" | "projects" | "background" | "skills" | "contact">("home");
   const chatOpen = route === "shubh";
   const [queuedPrompt, setQueuedPrompt] = useState<{
@@ -45,7 +47,7 @@ function PortfolioShell() {
     }
   }, [route]);
 
-  useLenisSmoothScroll(paletteOpen || resumeOpen || chatOpen);
+  useLenisSmoothScroll(paletteOpen || resumeOpen || briefOpen || chatOpen);
 
   const handleToggleChat = (next?: boolean) => {
     const shouldOpen = typeof next === "boolean" ? next : !chatOpen;
@@ -83,7 +85,7 @@ function PortfolioShell() {
   }, []);
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[var(--bg)] pb-20 text-[var(--fg)] md:pb-0">
+    <div className="relative min-h-screen overflow-x-clip bg-[var(--bg)] pb-24 text-[var(--fg)] md:pb-0">
       {/* Subtle architectural container rails & tactile paper grain */}
       <div
         aria-hidden="true"
@@ -116,7 +118,10 @@ function PortfolioShell() {
           >
             {route === "home" && (
               <>
-                <Hero onOpenResume={() => setResumeOpen(true)} />
+                <Hero
+                  onOpenResume={() => setResumeOpen(true)}
+                  onOpenBrief={() => setBriefOpen(true)}
+                />
                 <Projects
                   isSearchable={false}
                   onAskAI={handleAskAI}
@@ -170,10 +175,18 @@ function PortfolioShell() {
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         onOpenResume={() => setResumeOpen(true)}
+        onOpenBrief={() => setBriefOpen(true)}
         onOpenChat={() => navigate("shubh")}
       />
 
       <ResumeModal open={resumeOpen} onClose={() => setResumeOpen(false)} />
+
+      <RecruiterBriefModal
+        open={briefOpen}
+        onClose={() => setBriefOpen(false)}
+        onOpenResume={() => setResumeOpen(true)}
+        onOpenChat={() => navigate("shubh")}
+      />
 
       <PortfolioChatbot
         open={chatOpen}

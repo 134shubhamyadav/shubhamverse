@@ -279,18 +279,77 @@ a,
   }
 }
 
+@keyframes chatOrbFloatC {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(34px, 24px, 0) scale(1.12);
+  }
+}
+
+@keyframes chatBeamGlide {
+  0% {
+    transform: translate3d(-120%, -15%, 0) rotate(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(140%, 15%, 0) rotate(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes shubhRingSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .chat-orb-primary {
-  animation: chatOrbFloatA 14s ease-in-out infinite;
+  animation: chatOrbFloatA 13s ease-in-out infinite;
   will-change: transform;
+  transform: translate3d(0, 0, 0);
 }
 
 .chat-orb-secondary {
-  animation: chatOrbFloatB 18s ease-in-out infinite;
+  animation: chatOrbFloatB 17s ease-in-out infinite;
   will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.chat-orb-tertiary {
+  animation: chatOrbFloatC 21s ease-in-out infinite;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.chat-beam-glide {
+  animation: chatBeamGlide 11s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
 }
 
 .chat-stream-sweep {
-  animation: chatStreamSweep 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: chatStreamSweep 1.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
+.shubh-ring-spin {
+  animation: shubhRingSpin 10s linear infinite;
+  will-change: transform;
+}
+
+.shubh-ring-spin-reverse {
+  animation: heroOrbitCcw 16s linear infinite;
   will-change: transform;
 }
 

@@ -1197,6 +1197,163 @@ export function AdvenzaGraphic() {
 }
 
 /**
+ * Custom animated architectural diagram for IndIQ:
+ * 36 Maharashtra Districts / 95 MIDC -> MapLibre GIS + 24 Three.js 3D Parts -> 397+ Verified Suppliers.
+ */
+export function IndIQGraphic() {
+  return (
+    <svg
+      viewBox="0 0 320 112"
+      fill="none"
+      aria-hidden="true"
+      className="h-auto w-full text-[var(--fg)]"
+    >
+      <rect
+        x="12"
+        y="24"
+        width="80"
+        height="64"
+        rx="6"
+        stroke="currentColor"
+        strokeOpacity="0.34"
+        fill="currentColor"
+        fillOpacity="0.035"
+      />
+      <text
+        x="52"
+        y="45"
+        textAnchor="middle"
+        fill="currentColor"
+        fillOpacity="0.9"
+        fontSize="8"
+        fontFamily="JetBrains Mono, monospace"
+      >
+        36 DISTRICTS
+      </text>
+      <text
+        x="52"
+        y="60"
+        textAnchor="middle"
+        fill="currentColor"
+        fillOpacity="0.58"
+        fontSize="7"
+        fontFamily="JetBrains Mono, monospace"
+      >
+        95 MIDC AREAS
+      </text>
+      <text
+        x="52"
+        y="75"
+        textAnchor="middle"
+        fill="currentColor"
+        fillOpacity="0.45"
+        fontSize="6.5"
+        fontFamily="JetBrains Mono, monospace"
+      >
+        MAPLIBRE GIS
+      </text>
+
+      <line x1="92" y1="56" x2="122" y2="56" stroke="currentColor" strokeOpacity="0.32" strokeWidth="1.2" />
+      <motion.circle
+        cy={56}
+        r="2.3"
+        fill="currentColor"
+        animate={{ cx: [94, 120], opacity: [0.15, 0.95, 0.15] }}
+        transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+      />
+
+      <rect
+        x="122"
+        y="28"
+        width="76"
+        height="56"
+        rx="6"
+        stroke="currentColor"
+        strokeOpacity="0.58"
+        fill="currentColor"
+        fillOpacity="0.065"
+      />
+      <text
+        x="160"
+        y="51"
+        textAnchor="middle"
+        fill="currentColor"
+        fillOpacity="0.92"
+        fontSize="8"
+        fontFamily="JetBrains Mono, monospace"
+      >
+        24 3D PARTS
+      </text>
+      <text
+        x="160"
+        y="66"
+        textAnchor="middle"
+        fill="currentColor"
+        fillOpacity="0.52"
+        fontSize="6.8"
+        fontFamily="JetBrains Mono, monospace"
+      >
+        THREE.JS CAD
+      </text>
+
+      <line x1="198" y1="56" x2="228" y2="56" stroke="currentColor" strokeOpacity="0.32" strokeWidth="1.2" />
+      <motion.circle
+        cy={56}
+        r="2.3"
+        fill="currentColor"
+        animate={{ cx: [200, 226], opacity: [0.15, 0.95, 0.15] }}
+        transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut", delay: 0.85 }}
+      />
+
+      <rect
+        x="228"
+        y="24"
+        width="80"
+        height="64"
+        rx="6"
+        stroke="currentColor"
+        strokeOpacity="0.34"
+        fill="currentColor"
+        fillOpacity="0.035"
+      />
+      <text
+        x="268"
+        y="45"
+        textAnchor="middle"
+        fill="currentColor"
+        fillOpacity="0.88"
+        fontSize="8"
+        fontFamily="JetBrains Mono, monospace"
+      >
+        397+ FIRMS
+      </text>
+      <text
+        x="268"
+        y="60"
+        textAnchor="middle"
+        fill="currentColor"
+        fillOpacity="0.58"
+        fontSize="7"
+        fontFamily="JetBrains Mono, monospace"
+      >
+        12/12 CHECKS
+      </text>
+      <text
+        x="268"
+        y="75"
+        textAnchor="middle"
+        fill="currentColor"
+        fillOpacity="0.46"
+        fontSize="6.5"
+        fontFamily="JetBrains Mono, monospace"
+      >
+        DEMO LIVE
+      </text>
+    </svg>
+  );
+}
+
+/**
  * Minimalist geometric architectural glyphs for professional capabilities.
  */
 export function CapabilityGlyph({ index }: { index: number }) {

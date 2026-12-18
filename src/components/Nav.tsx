@@ -139,11 +139,16 @@ export function Nav({ onOpenPalette }: { onOpenPalette: () => void }) {
             <button
               type="button"
               onClick={onOpenPalette}
-              aria-label="Search portfolio"
-              className="hidden md:inline-flex h-9 w-[152px] lg:w-[184px] items-center justify-start gap-2 rounded-lg border border-[var(--line)] bg-[var(--chip)] px-3 text-[12.5px] text-[var(--muted)] whitespace-nowrap shrink-0 transition-colors duration-150 hover:border-[var(--line-strong)] hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
+              aria-label="Search portfolio (Ctrl+K or Cmd+K)"
+              className="hidden md:inline-flex h-9 w-[166px] lg:w-[200px] items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--chip)] px-3 text-[12.5px] text-[var(--muted)] whitespace-nowrap shrink-0 transition-colors duration-150 hover:border-[var(--line-strong)] hover:bg-[var(--hover)] hover:text-[var(--fg)] cursor-pointer"
             >
-              <Search className="size-3.5 shrink-0 text-[var(--soft)]" />
-              <span>Search...</span>
+              <span className="inline-flex items-center gap-2">
+                <Search className="size-3.5 shrink-0 text-[var(--soft)]" />
+                <span>Search...</span>
+              </span>
+              <kbd className="rounded border border-[var(--line)] bg-[var(--bg)]/80 px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--soft)]">
+                ⌘K
+              </kbd>
             </button>
 
             <button

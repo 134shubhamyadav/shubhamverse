@@ -19,6 +19,8 @@ export type Project = {
   links: { live?: string; source?: string };
   featured?: boolean;
   status: "Live" | "Open Source" | "In Development" | "In Progress";
+  statusNote?: string;
+  demoLabel?: string;
   openToCollaborate?: boolean;
   image?: string;
   imageOrientation?: "landscape" | "portrait";
@@ -66,6 +68,10 @@ export type CertificateItem = {
   credentialId?: string;
   issueDate?: string;
   image?: string;
+  secondaryImage?: string;
+  secondaryImageLabel?: string;
+  referenceUrl?: string;
+  referenceLabel?: string;
   extraNote?: string;
 };
 
@@ -219,9 +225,9 @@ export const defaultSite: PortfolioConfig = {
       context: "Univ. of Mumbai · 2028",
     },
     {
-      value: "6+",
+      value: "7+",
       label: "Shipped Systems",
-      context: "Full Stack, Mobile & AI",
+      context: "Full Stack, 3D & AI",
     },
     {
       value: "5",
@@ -292,6 +298,18 @@ export const defaultSite: PortfolioConfig = {
     },
   ],
   certificates: [
+    {
+      id: "hackverse-2026-top20",
+      title: "HACKVERSE 2026 · Top 20 Shortlisted (Online Round)",
+      issuer: "HACKVERSE · Team Binary Bros",
+      focus: "Judged Online Round · VoiceKhata · Offline Finale Later Cancelled",
+      summary:
+        "Earned Top 20 shortlisting (#14) in the judged online round with project VoiceKhata. Team Binary Bros: Shubham Yadav (Team Lead), Yaksh Jakharia, Luckshith Matta, and Jihaan Lakka. Note: The subsequent offline finale advertised by the organizers was later cancelled. This was an independent third-party event and is not affiliated with or endorsed by Microsoft.",
+      issueDate: "2026",
+      image: "/assets/aistudio/image_0d8d28d4.png",
+      referenceUrl: "https://lnkd.in/dAwPX66P",
+      referenceLabel: "LinkedIn Post",
+    },
     {
       id: "bright-hub-aad-2026",
       title: "Android App Development Internship (Certificate of Completion)",
@@ -381,12 +399,13 @@ export const defaultSite: PortfolioConfig = {
       blurb:
         "AI-powered voice ledger (Khata) PWA for Indian shopkeepers to record customer credit (udhaar) and payments using natural voice commands in Hindi, Marathi, and English, complete with reminders and risk scoring.",
       highlights: [
+        "Shortlisted among Top 20 teams in the judged online round of HACKVERSE 2026 (Team Binary Bros, Lead; subsequent offline round cancelled, not affiliated with Microsoft)",
         "Natural voice ledger entry supporting Hindi, Marathi, and English via Gemini API & speech recognition",
         "Customer credit management, payment tracking, automated reminder workflows, and risk scoring",
         "REST APIs powered by Node.js, Express.js, and MongoDB (Mongoose) for reliable merchant operations",
       ],
       story:
-        "Built to remove daily bookkeeping friction for local Indian merchants. Pairs a voice-first Next.js/React PWA frontend with Express + MongoDB REST endpoints for credit balances, transaction logs, and customer risk indicators.",
+        "Built to remove daily bookkeeping friction for local Indian merchants. Pairs a voice-first Next.js/React PWA frontend with Express + MongoDB REST endpoints for credit balances, transaction logs, and customer risk indicators. VoiceKhata earned Team Binary Bros a Top 20 shortlist in the judged online round of HACKVERSE 2026 (the subsequent offline event advertised by organizers was later cancelled; independent event, not affiliated with Microsoft).",
       stack: ["Next.js", "Node.js", "Express.js", "MongoDB", "Gemini API", "PWA"],
       year: "2026",
       stars: 2,
@@ -400,6 +419,36 @@ export const defaultSite: PortfolioConfig = {
       image: "/assets/projects/voicekhata.png",
       imageOrientation: "portrait",
       categories: ["Full Stack", "Mobile", "AI/ML"],
+    },
+    {
+      id: "indiq",
+      title: "IndIQ",
+      subtitle: "Maharashtra Industrial Intelligence & 3D Component Platform",
+      domain: "3D CAD & Industrial GIS",
+      blurb:
+        "Currently under development with a live demo available. Industrial intelligence, verified supplier discovery, and interactive 3D component catalog platform engineered for Maharashtra's 36-district manufacturing ecosystem.",
+      highlights: [
+        "Interactive 3D Part Explorer with 24 procedural CAD components (valves, pumps, bearings, gearboxes) built in Three.js",
+        "36-district Maharashtra GIS vector atlas covering 95 MIDC industrial areas via MapLibre GL",
+        "397+ verified industrial suppliers with provenance auditing, surplus inventory board, and 12-point integrity checks",
+      ],
+      story:
+        "Engineered with TypeScript, React 19, Three.js, MapLibre GL, Express, and Firebase Firestore to unify Maharashtra's MIDC industrial clusters, verified supplier provenance, and cutaway 3D component inspection in one platform. Currently under active development, with a live preview demo available.",
+      stack: ["TypeScript", "React", "Three.js", "MapLibre GL", "Firebase", "Express.js", "Vitest"],
+      year: "2026",
+      stars: 1,
+      links: {
+        live: "https://indiq-mh.vercel.app/",
+        source: "https://github.com/134shubhamyadav/INDIQ",
+      },
+      featured: true,
+      status: "In Development",
+      statusNote: "Currently under development · Demo available",
+      demoLabel: "Demo",
+      openToCollaborate: true,
+      image: "/assets/aistudio/image_8400cdd7.png",
+      imageOrientation: "landscape",
+      categories: ["Full Stack", "Data & Civic"],
     },
     {
       id: "brutalaudit",

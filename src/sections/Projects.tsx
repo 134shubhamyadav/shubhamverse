@@ -34,6 +34,7 @@ import { Container, CornerMarks, SectionHeading } from "@/src/components/Layout"
 import {
   AdvenzaGraphic,
   BrutalAuditGraphic,
+  IndIQGraphic,
   NegotiAteGraphic,
   NetaLensGraphic,
   RailGridGraphic,
@@ -79,11 +80,25 @@ function matchesFilterTab(project: Project, tab: FilterTab): boolean {
 function ProjectArchitectureDiagram({ projectId }: { projectId: string }) {
   if (projectId === "railgrid-india") return <RailGridGraphic />;
   if (projectId === "voicekhata") return <VoiceKhataGraphic />;
+  if (projectId === "indiq") return <IndIQGraphic />;
   if (projectId === "brutalaudit") return <BrutalAuditGraphic />;
   if (projectId === "netalens") return <NetaLensGraphic />;
   if (projectId === "advenza") return <AdvenzaGraphic />;
   if (projectId === "negotiate") return <NegotiAteGraphic />;
   return null;
+}
+
+function formatRelativeFreshness(isoDate: string | null): string | null {
+  if (!isoDate) return null;
+  const ts = new Date(isoDate).getTime();
+  if (!Number.isFinite(ts)) return null;
+  const diffDays = Math.max(0, Math.floor((Date.now() - ts) / 86400_000));
+  if (diffDays === 0) return "Updated today";
+  if (diffDays === 1) return "Updated 1d ago";
+  if (diffDays < 30) return `Updated ${diffDays}d ago`;
+  const months = Math.floor(diffDays / 30);
+  if (months < 12) return `Updated ${months}mo ago`;
+  return `Updated ${Math.floor(months / 12)}y ago`;
 }
 
 const projectTableFeatures = tableFeatures({
@@ -179,7 +194,11 @@ function ProjectsIndexTable({
                       : "text-[var(--muted)]"
                   }`}
                 >
-                  {isDeveloping ? "Developing Phase" : p.status}
+                  {p.demoLabel && isDeveloping
+                    ? "Under Dev · Demo"
+                    : isDeveloping
+                    ? "Developing Phase"
+                    : p.status}
                 </p>
                 {p.openToCollaborate !== false && (
                   <p className="mt-0.5 font-mono text-[10px] text-[var(--soft)]">
@@ -231,7 +250,7 @@ function ProjectsIndexTable({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-0.5 rounded bg-[var(--accent)] px-2 py-1 font-mono text-[10.5px] font-medium text-[var(--accent-fg)] transition-all hover:brightness-110"
                   >
-                    <span>Live</span>
+                    <span>{p.demoLabel || "Live"}</span>
                     <ArrowUpRight className="size-3" />
                   </a>
                 )}
@@ -358,8 +377,32 @@ export function Projects({
     projectId: string | null;
   }>({ open: false, projectId: null });
   const [caseStudyProject, setCaseStudyProject] = useState<Project | null>(null);
+  const [freshnessById, setFreshnessById] = useState<Record<string, { label: string; stars: number }>>({});
   const lightboxRef = useRef<HTMLDivElement>(null);
   const lightboxCloseBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/github/analytics")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { repos?: Array<{ id: string; pushedAt: string | null; stars: number }> } | null) => {
+        if (!active || !data?.repos) return;
+        const map: Record<string, { label: string; stars: number }> = {};
+        for (const repo of data.repos) {
+          const label = formatRelativeFreshness(repo.pushedAt);
+          if (label) {
+            map[repo.id] = { label, stars: repo.stars };
+          }
+        }
+        setFreshnessById(map);
+      })
+      .catch(() => {
+        // Ignore network issues; cards render cleanly without freshness badge
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useBodyScrollLock(Boolean(lightboxProject));
   useDialogA11y(
@@ -723,7 +766,9 @@ export function Projects({
                             {activeGalleryProject.domain}
                           </span>
                           <span>
-                            {activeGalleryProject.status === "In Development"
+                            {activeGalleryProject.statusNote
+                              ? activeGalleryProject.statusNote
+                              : activeGalleryProject.status === "In Development"
                               ? "Developing Phase"
                               : activeGalleryProject.status}{" "}
                             · {activeGalleryProject.year}
@@ -741,6 +786,11 @@ export function Projects({
                         <p className="mt-4 font-mono text-[11px] text-[var(--soft)]">
                           {activeGalleryProject.stack.join(" · ")}
                         </p>
+                        {freshnessById[activeGalleryProject.id] && (
+                          <p className="mt-2 font-mono text-[10.5px] text-[var(--accent)]">
+                            ● {freshnessById[activeGalleryProject.id].label} on GitHub
+                          </p>
+                        )}
                       </div>
 
                       <div className="mt-6 flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--line)] pt-4">
@@ -780,7 +830,7 @@ export function Projects({
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--accent-fg)] active:scale-95 transition-transform"
                             >
-                              <span>Live</span>
+                              <span>{activeGalleryProject.demoLabel || "Live"}</span>
                               <ArrowUpRight className="size-3" />
                             </a>
                           )}
@@ -828,6 +878,7 @@ export function Projects({
                 [
                   "railgrid-india",
                   "voicekhata",
+                  "indiq",
                   "brutalaudit",
                   "netalens",
                   "advenza",
@@ -913,7 +964,9 @@ export function Projects({
                                 : undefined
                             }
                           >
-                            {project.status === "In Development"
+                            {project.demoLabel && project.status === "In Development"
+                              ? "Under Dev · Demo"
+                              : project.status === "In Development"
                               ? "Building"
                               : project.status}
                           </span>
@@ -934,17 +987,33 @@ export function Projects({
                       )}
 
                       {!isExpanded && (
-                        <p className="mt-3 truncate font-mono text-[10.5px] text-[var(--soft)]">
-                          {project.stack.slice(0, 3).join(" · ")}
-                          {project.stack.length > 3
-                            ? ` · +${project.stack.length - 3}`
-                            : ""}
-                        </p>
+                        <div className="mt-3 flex items-center justify-between gap-2 font-mono text-[10.5px] text-[var(--soft)]">
+                          <span className="truncate">
+                            {project.stack.slice(0, 3).join(" · ")}
+                            {project.stack.length > 3
+                              ? ` · +${project.stack.length - 3}`
+                              : ""}
+                          </span>
+                          {freshnessById[project.id] && (
+                            <span
+                              title="Latest push from GitHub API"
+                              className="inline-flex shrink-0 items-center gap-1 text-[10px] text-[var(--accent)]"
+                            >
+                              <span className="size-1.5 rounded-full bg-[var(--accent)]" />
+                              <span>{freshnessById[project.id].label.replace("Updated ", "")}</span>
+                            </span>
+                          )}
+                        </div>
                       )}
 
                       {/* Expandable Full Details via Arrow Tab */}
                       <SmoothExpand open={isExpanded}>
                         <div className="mt-3.5 space-y-3 border-t border-[var(--line)] pt-3.5">
+                          {project.statusNote && (
+                            <p className="font-mono text-[10.5px] font-medium text-[var(--accent)]">
+                              ● {project.statusNote}
+                            </p>
+                          )}
                           <p className="text-[12.5px] leading-relaxed text-[var(--muted)]">
                             {project.blurb}
                           </p>
@@ -1048,7 +1117,7 @@ export function Projects({
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-0.5 rounded-md bg-[var(--accent)] px-2.5 py-1.5 font-mono text-[10.5px] font-medium text-[var(--accent-fg)] transition-all hover:brightness-110 whitespace-nowrap"
                             >
-                              <span>Live</span>
+                              <span>{project.demoLabel || "Live"}</span>
                               <ArrowUpRight className="size-3" />
                             </a>
                           )}
@@ -1157,7 +1226,7 @@ export function Projects({
                           rel="noopener noreferrer"
                           className="hidden sm:inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2.5 py-1.5 font-mono text-[11px] font-medium text-[var(--accent-fg)] transition-all hover:brightness-110"
                         >
-                          <span>Live Demo</span>
+                          <span>{lightboxProject.demoLabel ? `${lightboxProject.demoLabel} Available` : "Live Demo"}</span>
                           <ArrowUpRight className="size-3" />
                         </a>
                       )}

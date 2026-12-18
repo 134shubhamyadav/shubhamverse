@@ -32,10 +32,10 @@ export function MobileDock({ chatOpen, onToggleChat }: MobileDockProps) {
   }
 
   return (
-    <div className="no-print pointer-events-none fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex items-center gap-2 md:hidden">
+    <div className="no-print pointer-events-none fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex items-center justify-between gap-2 md:hidden">
       <nav
         aria-label="Mobile quick navigation"
-        className="pointer-events-auto flex h-12 min-w-0 flex-1 items-center rounded-full border border-[var(--line-strong)]/80 bg-[var(--card)]/90 p-1 shadow-[0_12px_32px_-10px_rgba(16,17,20,0.42)] backdrop-blur-xl"
+        className="pointer-events-auto flex h-12 min-w-0 flex-1 items-center justify-between overflow-hidden rounded-full border border-[var(--line-strong)]/80 bg-[var(--card)]/92 p-1 shadow-[0_12px_32px_-10px_rgba(16,17,20,0.42)] backdrop-blur-xl"
       >
         {DOCK_ITEMS.map(({ route: itemRoute, label, icon: Icon }) => {
           const active = route === itemRoute;
@@ -47,11 +47,12 @@ export function MobileDock({ chatOpen, onToggleChat }: MobileDockProps) {
                 if (chatOpen) onToggleChat();
                 navigate(itemRoute);
               }}
+              aria-label={label}
               aria-current={active ? "page" : undefined}
-              className={`relative inline-flex h-full min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-1.5 font-mono text-[10px] min-[390px]:text-[11px] transition-transform duration-150 active:scale-95 cursor-pointer ${
+              className={`relative inline-flex h-full min-w-0 items-center justify-center gap-1.5 rounded-full font-mono text-[11px] transition-all duration-200 active:scale-95 cursor-pointer ${
                 active
-                  ? "text-[var(--accent-fg)] font-medium"
-                  : "text-[var(--muted)] hover:text-[var(--fg)]"
+                  ? "shrink-0 px-3.5 text-[var(--accent-fg)] font-medium"
+                  : "flex-1 px-2 text-[var(--muted)] hover:text-[var(--fg)]"
               }`}
             >
               {active && (
@@ -61,8 +62,10 @@ export function MobileDock({ chatOpen, onToggleChat }: MobileDockProps) {
                   className="absolute inset-0 rounded-full bg-[var(--accent)] shadow-[0_4px_14px_-4px_var(--accent-glow)]"
                 />
               )}
-              <Icon className="relative z-10 size-3.5 shrink-0" />
-              <span className="relative z-10 truncate">{label}</span>
+              <Icon className="relative z-10 size-4 shrink-0" />
+              {active && (
+                <span className="relative z-10 whitespace-nowrap">{label}</span>
+              )}
             </button>
           );
         })}
@@ -75,7 +78,7 @@ export function MobileDock({ chatOpen, onToggleChat }: MobileDockProps) {
         onClick={onToggleChat}
         aria-expanded={chatOpen}
         aria-label={chatOpen ? "Close Shubh" : "Open Shubh: Ask Shubham"}
-        className="pointer-events-auto group relative inline-flex h-12 shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-full border border-[var(--line-strong)] bg-[var(--fg)] px-3.5 text-[var(--bg)] shadow-[0_12px_32px_-10px_rgba(16,17,20,0.55)] cursor-pointer"
+        className="pointer-events-auto group relative inline-flex h-12 shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-full border border-[var(--line-strong)] bg-[var(--fg)] px-3 text-[var(--bg)] shadow-[0_12px_32px_-10px_rgba(16,17,20,0.55)] cursor-pointer"
       >
         <span
           aria-hidden="true"
@@ -104,8 +107,8 @@ export function MobileDock({ chatOpen, onToggleChat }: MobileDockProps) {
               className="relative z-10 inline-flex items-center"
             >
               <ShubhTextLogo
-                iconClassName="size-[18px]"
-                textClassName="text-[14px]"
+                iconClassName="size-[17px]"
+                textClassName="text-[13.5px]"
               />
             </motion.span>
           )}

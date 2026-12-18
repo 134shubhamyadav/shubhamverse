@@ -32,10 +32,18 @@ import { KnowledgeBaseModal } from "@/src/components/KnowledgeBaseModal";
 import { usePortfolio } from "@/src/context/PortfolioContext";
 import { useBodyScrollLock } from "@/src/hooks/useLenisSmoothScroll";
 import { useDialogA11y } from "@/src/hooks/useDialogA11y";
-import { verifyAndRouteShubhQuery } from "@/src/lib/shubhLocalBot";
+import { runShubhSLM } from "@/src/lib/shubhSLM";
 import { checkDeviceQuota, consumeDeviceQuota } from "@/src/lib/chatQuota";
 import { copyTextSafe } from "@/src/lib/clipboard";
-import type { Project } from "@/src/config/site";
+import type { PortfolioConfig, Project } from "@/src/config/site";
+
+interface ChatMediaItem {
+  src: string;
+  alt: string;
+  caption?: string;
+  orientation?: "portrait" | "landscape";
+  fit?: "cover" | "contain";
+}
 
 interface ChatMessage {
   id: string;
@@ -43,6 +51,7 @@ interface ChatMessage {
   text: string;
   error?: boolean;
   userPrompt?: string;
+  images?: ChatMediaItem[];
 }
 
 interface SpeechRecognitionEventLike {
@@ -80,7 +89,7 @@ const SUGGESTED_BY_TOPIC: Record<PromptTopic, string[]> = {
     "Who is Shubham?",
     "What projects has he built?",
     "What is his tech stack?",
-    "How can I contact him?",
+    "What's the current time in Mumbai?",
   ],
   projects: [
     "Explain RailGrid India.",
@@ -89,10 +98,10 @@ const SUGGESTED_BY_TOPIC: Record<PromptTopic, string[]> = {
     "Tell me about NetaLens.",
   ],
   recruiter: [
+    "Why should we hire Shubham?",
     "Tell me about his internship experience.",
     "What about Observability Hackathon 2026?",
     "What is his education and CGPA?",
-    "Where can I download his resume?",
   ],
   mentor: [
     "What are Shubh's active learning gaps?",
@@ -331,25 +340,35 @@ function FormattedReply({
 
 function ShubhThinkingIndicator() {
   return (
-    <div className="inline-flex items-center gap-2.5 py-1">
+    <div className="inline-flex items-center gap-3 py-1">
+      <div className="relative flex size-6 items-center justify-center" aria-hidden="true">
+        <span
+          className="shubh-ring-spin absolute inset-0 rounded-full border border-transparent"
+          style={{
+            borderTopColor: "var(--accent)",
+            borderRightColor: "color-mix(in srgb, var(--accent) 45%, transparent)",
+          }}
+        />
+        <span className="size-2 rounded-full bg-[var(--accent)]/85 shadow-[0_0_10px_var(--accent-glow)]" />
+      </div>
       <div className="flex items-center gap-[3px]" aria-hidden="true">
-        {[8, 15, 11, 16, 9].map((h, i) => (
+        {[9, 16, 12, 18, 10].map((h, i) => (
           <motion.span
             key={i}
-            className="w-[2.5px] rounded-full bg-[var(--accent)]"
-            style={{ height: h }}
-            animate={{ scaleY: [0.3, 1, 0.35], opacity: [0.45, 1, 0.5] }}
+            className="w-[2.5px] origin-center rounded-full bg-[var(--accent)]"
+            style={{ height: h, willChange: "transform, opacity" }}
+            animate={{ scaleY: [0.28, 1, 0.34], opacity: [0.42, 1, 0.48] }}
             transition={{
-              duration: 0.9,
+              duration: 0.78,
               repeat: Infinity,
-              ease: "easeInOut",
-              delay: i * 0.1,
+              ease: [0.22, 1, 0.36, 1],
+              delay: i * 0.08,
             }}
           />
         ))}
       </div>
-      <span className="font-mono text-[11px] text-[var(--soft)]">
-        Drafting reply...
+      <span className="font-mono text-[11px] tracking-[0.02em] text-[var(--soft)]">
+        Thinking...
       </span>
     </div>
   );
@@ -378,6 +397,201 @@ function getSmartActions(userPrompt?: string): {
       lower
     );
   return { showResume, showContact };
+}
+
+function getSmartFollowUps(
+  replyText: string,
+  userPrompt: string | undefined,
+  hasImages: boolean
+): string[] {
+  const hay = `${userPrompt ?? ""} ${replyText}`.toLowerCase();
+
+  if (hasImages) {
+    if (/\bcertificate|aws|bright hub|inamigos\b/.test(hay)) {
+      return ["Show project previews", "Share his photos", "Why hire Shubham?"];
+    }
+    if (/\bpreview|screenshot\b/.test(hay)) {
+      return ["Show certificates", "Compare RailGrid & IndIQ", "His tech stack"];
+    }
+    return ["Show certificate images", "Show project previews", "What is his CGPA?"];
+  }
+  if (/\bindiq\b/.test(hay)) {
+    return ["Show IndIQ preview", "Compare IndIQ & RailGrid", "What tech stack does he use?"];
+  }
+  if (/\brailgrid\b/.test(hay)) {
+    return ["Show RailGrid preview", "Tell me about IndIQ", "Compare with VoiceKhata"];
+  }
+  if (/\bvoicekhata\b/.test(hay)) {
+    return ["Show VoiceKhata preview", "Tell me about IndIQ", "His internship experience"];
+  }
+  if (/\bbrutalaudit|netalens\b/.test(hay)) {
+    return ["Show project previews", "Tell me about IndIQ", "Why should we hire Shubham?"];
+  }
+  if (/\binternship|bright hub|inamigos\b/.test(hay)) {
+    return ["Show certificate images", "What projects has he built?", "What is his CGPA?"];
+  }
+  if (/\bcertificate|aws\b/.test(hay)) {
+    return ["Show certificate images", "His internship experience", "Why hire Shubham?"];
+  }
+  if (/\bcgpa|sigce|education|school|hsc|ssc\b/.test(hay)) {
+    return ["His internship experience", "Why should we hire Shubham?", "Tell me about IndIQ"];
+  }
+  if (/\bstack|skills|languages|frameworks\b/.test(hay)) {
+    return ["What projects has he built?", "Tell me about IndIQ", "His internship experience"];
+  }
+  if (/\bwho is shubham|about\b/.test(hay)) {
+    return ["Share his available images", "What projects has he built?", "Why hire Shubham?"];
+  }
+  return ["What projects has he built?", "Tell me about IndIQ", "Share his available images"];
+}
+
+function resolveInlineMedia(
+  rawQuery: string,
+  site: PortfolioConfig
+): { reply: string; images: ChatMediaItem[] } | null {
+  const lower = rawQuery.toLowerCase().trim();
+  if (!lower) return null;
+
+  // Exclude unrelated technical/generative image queries so Cloud AI handles them
+  if (
+    /\b(generate|create|draw|paint|render|make me|ai image|midjourney|dalle|stable diffusion|docker image|iso image|disk image|virtual image|background image|css image|image processing|image recognition|image classification|image compression|mirror image)\b/.test(
+      lower
+    )
+  ) {
+    return null;
+  }
+
+  const asksVisual =
+    /\b(images?|photos?|pics?|pictures?|selfies?|portraits?|headshots?|avatars?|dp|face|snapshots?|screenshots?|previews?|scans?|visuals?|gallery|available images?)\b/.test(
+      lower
+    );
+  const asksAppearance =
+    /\b(what|how)\s+(does|do)\s+(he|shubh|shubham|you)\s+look\b/.test(lower);
+  const asksCertExplicit =
+    /\b(certificates?|certs?|credentials?)\b/.test(lower) &&
+    (asksVisual || /\b(show|share|send|view|see|display)\b/.test(lower));
+
+  if (!asksVisual && !asksAppearance && !asksCertExplicit) {
+    return null;
+  }
+
+  // 1. Certificate & hackathon proof image requests
+  const mentionsCert =
+    /\b(certificates?|certs?|credentials?|aws|bright\s*hub|inamigos|completion|hackverse|microsoft|hyderabad|binary\s*bros|shortlist)\b/.test(
+      lower
+    );
+  if (mentionsCert) {
+    let matched = site.certificates.filter((c) => {
+      if (!c.image) return false;
+      const hay = `${c.title} ${c.issuer} ${c.id}`.toLowerCase();
+      if (/\bhackverse|microsoft|hyderabad|binary\s*bros|shortlist/.test(lower) && hay.includes("hackverse"))
+        return true;
+      if (/\bbright\s*hub|android/.test(lower) && hay.includes("bright hub"))
+        return true;
+      if (/\binamigos|web\s*dev/.test(lower) && hay.includes("inamigos"))
+        return true;
+      if (/\bcompute|ec2|serverless/.test(lower) && hay.includes("compute"))
+        return true;
+      if (/\bpractitioner|essentials/.test(lower) && hay.includes("practitioner"))
+        return true;
+      if (/\bgen\s*ai|generative/.test(lower) && hay.includes("generative"))
+        return true;
+      return false;
+    });
+    if (matched.length === 0) {
+      matched = site.certificates.filter((c) => Boolean(c.image));
+    }
+    if (matched.length > 0) {
+      const images: ChatMediaItem[] = [];
+      for (const c of matched) {
+        images.push({
+          src: c.image!,
+          alt: `${c.title} certificate`,
+          caption: c.issuer,
+          orientation: "landscape",
+          fit: "contain",
+        });
+        if (c.secondaryImage) {
+          images.push({
+            src: c.secondaryImage,
+            alt: `${c.title} ${c.secondaryImageLabel || "proof"}`,
+            caption: c.secondaryImageLabel || "Shortlist Proof",
+            orientation: "landscape",
+            fit: "contain",
+          });
+        }
+      }
+      return {
+        reply:
+          matched.length === 1
+            ? `Here is the certificate${matched[0].secondaryImage ? " and shortlist proof" : " scan"} for **${matched[0].title}**.${matched[0].referenceUrl ? ` [View LinkedIn Post](${matched[0].referenceUrl})` : ""} Tap any image to view full size.`
+            : `Here are the **${images.length} certificate and proof images** I have on file. Tap any image to view it full size.`,
+        images,
+      };
+    }
+  }
+
+  // 2. Project screenshot / preview requests
+  const matchedProjects = site.projects.filter((p) => {
+    if (!p.image) return false;
+    const titleLower = p.title.toLowerCase();
+    const idLower = p.id.toLowerCase();
+    const compact = titleLower.replace(/\s+/g, "");
+    return (
+      lower.includes(titleLower) ||
+      lower.includes(idLower) ||
+      (compact.length > 4 && lower.replace(/\s+/g, "").includes(compact))
+    );
+  });
+  const asksProjectGallery =
+    /\b(projects?|apps?|systems?|demos?|works?)\b/.test(lower) && asksVisual;
+
+  if (matchedProjects.length > 0 || asksProjectGallery) {
+    const list =
+      matchedProjects.length > 0
+        ? matchedProjects
+        : site.projects.filter((p) => Boolean(p.image)).slice(0, 4);
+    if (list.length > 0) {
+      return {
+        reply:
+          list.length === 1
+            ? `Here is the preview screenshot for **${list[0].title}**. Tap it to open full size.`
+            : `Here are the **${list.length} project preview images** from my portfolio. Tap any preview to view it full size.`,
+        images: list.map((p) => ({
+          src: p.image!,
+          alt: `${p.title} preview`,
+          caption: p.title,
+          orientation: p.imageOrientation === "portrait" ? "portrait" : "landscape",
+          fit: "cover",
+        })),
+      };
+    }
+  }
+
+  // 3. Personal portrait / photo requests (default when asking for his image/available images)
+  const isPersonalPhotoRequest =
+    asksAppearance ||
+    /\b(his|him|shubh|shubham|your|my|owner|founder|developer|dev|profile|available|all|real|actual|me|selfie|portrait|headshot|avatar|dp|face)\b/.test(
+      lower
+    ) ||
+    /^(images?|photos?|pics?|pictures?|share image|show image)$/.test(lower);
+
+  if (isPersonalPhotoRequest && site.profileImages.length > 0) {
+    const labels = ["Portrait 01", "Portrait 02", "Portrait 03"];
+    return {
+      reply:
+        "Here are the photos I have available from my portfolio. Tap any photo to view it full size, or ask if you'd also like to see my certificate scans or project previews.",
+      images: site.profileImages.map((src, i) => ({
+        src,
+        alt: `${site.name} portrait ${i + 1}`,
+        caption: labels[i] ?? `Photo 0${i + 1}`,
+        orientation: "portrait",
+        fit: "cover",
+      })),
+    };
+  }
+
+  return null;
 }
 
 export function PortfolioChatbot({
@@ -411,6 +625,7 @@ export function PortfolioChatbot({
   const [lastPrompt, setLastPrompt] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showScrollDown, setShowScrollDown] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<ChatMediaItem | null>(null);
 
   const dialogRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -420,6 +635,8 @@ export function PortfolioChatbot({
   const lastConsumedRef = useRef<number | null>(null);
   const isNearBottomRef = useRef(true);
   const logoTapRef = useRef<{ count: number; ts: number }>({ count: 0, ts: 0 });
+  const lightboxOpenRef = useRef(false);
+  lightboxOpenRef.current = Boolean(lightboxImage);
 
   const setPrivateModePersisted = (next: boolean) => {
     setPrivateMode(next);
@@ -460,7 +677,18 @@ export function PortfolioChatbot({
 
   // Lock background scrolling and trap focus while dedicated Shubh AI screen is open
   useBodyScrollLock(open);
-  useDialogA11y(open, dialogRef, () => onToggle(false), textareaRef);
+  useDialogA11y(
+    open,
+    dialogRef,
+    () => {
+      if (lightboxOpenRef.current) {
+        setLightboxImage(null);
+      } else {
+        onToggle(false);
+      }
+    },
+    textareaRef
+  );
 
   useEffect(() => {
     if (open) {
@@ -637,7 +865,7 @@ export function PortfolioChatbot({
       .slice(-5)
       .map((m) => ({ role: m.role, text: m.text.slice(0, 600) }));
 
-    // Helper: silky typewriter reveal for internal memory / fallback replies, matching live AI stream
+    // 120Hz requestAnimationFrame delta-timed reveal with natural human compute beat
     const typeOutReply = async (fullText: string, signal: AbortSignal) => {
       const reducedMotion = window.matchMedia(
         "(prefers-reduced-motion: reduce)"
@@ -649,9 +877,10 @@ export function PortfolioChatbot({
         return;
       }
 
-      // Brief thinking pulse before typing begins
+      // Natural thinking beat proportional to reply length so answers feel genuinely computed
+      const thinkMs = Math.min(460, Math.max(240, 220 + fullText.length * 0.45));
       await new Promise<void>((resolve) => {
-        const t = window.setTimeout(resolve, 140);
+        const t = window.setTimeout(resolve, thinkMs);
         signal.addEventListener(
           "abort",
           () => {
@@ -664,43 +893,56 @@ export function PortfolioChatbot({
       if (signal.aborted) return;
 
       const total = fullText.length;
-      const chunkSize = total > 420 ? 7 : total > 200 ? 5 : 3;
-      let cursor = 0;
+      const charsPerSec = total > 420 ? 340 : total > 200 ? 250 : 190;
+      let shown = 0;
+      let floatCursor = 0;
+      let prevTs = performance.now();
 
-      while (cursor < total && !signal.aborted) {
-        cursor = Math.min(total, cursor + chunkSize);
-        // Snap cleanly to whitespace when close so words flow naturally
-        if (cursor < total && fullText[cursor] !== " " && fullText[cursor] !== "\n") {
-          const nextSpace = fullText.indexOf(" ", cursor);
-          if (nextSpace !== -1 && nextSpace - cursor <= 3) {
-            cursor = nextSpace + 1;
+      await new Promise<void>((resolve) => {
+        let raf = 0;
+        const onAbort = () => {
+          if (raf) window.cancelAnimationFrame(raf);
+          resolve();
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
+
+        const tick = (now: number) => {
+          if (signal.aborted) {
+            resolve();
+            return;
           }
-        }
-        const slice = fullText.slice(0, cursor);
-        setMessages((prev) =>
-          prev.map((m) => (m.id === replyId ? { ...m, text: slice } : m))
-        );
+          const dt = Math.min(0.05, Math.max(0.001, (now - prevTs) / 1000));
+          prevTs = now;
+          floatCursor = Math.min(total, floatCursor + dt * charsPerSec);
+          let nextIdx = Math.floor(floatCursor);
 
-        await new Promise<void>((resolve) => {
-          const delay = total > 420 ? 14 : 18;
-          const t = window.setTimeout(resolve, delay);
-          signal.addEventListener(
-            "abort",
-            () => {
-              window.clearTimeout(t);
-              resolve();
-            },
-            { once: true }
-          );
-        });
-      }
+          // Snap gently to whitespace when close so words stream smoothly
+          if (nextIdx > shown && nextIdx < total && fullText[nextIdx] !== " " && fullText[nextIdx] !== "\n") {
+            const nextSpace = fullText.indexOf(" ", nextIdx);
+            if (nextSpace !== -1 && nextSpace - nextIdx <= 3) {
+              nextIdx = nextSpace + 1;
+              floatCursor = nextIdx;
+            }
+          }
+
+          if (nextIdx > shown) {
+            shown = nextIdx;
+            const slice = fullText.slice(0, shown);
+            setMessages((prev) =>
+              prev.map((m) => (m.id === replyId ? { ...m, text: slice } : m))
+            );
+          }
+
+          if (shown >= total) {
+            signal.removeEventListener("abort", onAbort);
+            resolve();
+            return;
+          }
+          raf = window.requestAnimationFrame(tick);
+        };
+        raf = window.requestAnimationFrame(tick);
+      });
     };
-
-    // First verify query intent & answer relevance before choosing internal memory vs live AI
-    const routeDecision = verifyAndRouteShubhQuery(trimmed, {
-      privateMode,
-      hasHistory: validHistory.length > 0,
-    });
 
     setMessages([
       ...baseMessages.filter((m) => !m.error),
@@ -714,9 +956,17 @@ export function PortfolioChatbot({
     const controller = new AbortController();
     abortRef.current = controller;
 
-    if (routeDecision.source === "memory" && routeDecision.reply) {
+    // Automatic hybrid routing:
+    // 0. Check for inline portfolio/certificate/project image requests first.
+    const mediaMatch = resolveInlineMedia(trimmed, site);
+    if (mediaMatch) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === replyId ? { ...m, images: mediaMatch.images } : m
+        )
+      );
       try {
-        await typeOutReply(routeDecision.reply, controller.signal);
+        await typeOutReply(mediaMatch.reply, controller.signal);
         if (controller.signal.aborted) {
           setMessages((prev) =>
             prev.map((m) =>
@@ -732,6 +982,38 @@ export function PortfolioChatbot({
       return;
     }
 
+    // 1. Evaluate silently with SHUBH AI's built-in fast brain first.
+    const slmReply = runShubhSLM(trimmed, {
+      lens: topic === "projects" ? "technical" : topic,
+      privateMode,
+      history: validHistory,
+    });
+
+    const handledLocally =
+      slmReply.text.trim().length > 0 &&
+      slmReply.intent !== "out-of-scope" &&
+      slmReply.intent !== "live-external-unavailable" &&
+      slmReply.confidence >= 0.45;
+
+    if (handledLocally) {
+      try {
+        await typeOutReply(slmReply.text, controller.signal);
+        if (controller.signal.aborted) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === replyId && !m.text.trim()
+                ? { ...m, text: "Generation stopped.", error: true }
+                : m
+            )
+          );
+        }
+      } finally {
+        setStreaming(false);
+      }
+      return;
+    }
+
+    // 2. If local brain cannot answer reliably, immediately hand off to Cloud AI (Gemini -> Groq unlimited)
     // Messages 1-15 per 2hr use Gemini first; after 15, continue unlimited via Groq API
     const quota = checkDeviceQuota();
     const preferGroq = !privateMode && !quota.geminiAllowed;
@@ -895,13 +1177,13 @@ export function PortfolioChatbot({
         {open && (
           <motion.section
             ref={dialogRef}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0, y: 14, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.99 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             role="dialog"
             aria-modal="true"
-            aria-label="Shubh AI: Ask Shubham Portfolio Assistant"
+            aria-label="SHUBH AI Portfolio Assistant"
             data-lenis-prevent
             onWheel={(e) => e.stopPropagation()}
             className="no-print fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--bg)]"
@@ -909,16 +1191,16 @@ export function PortfolioChatbot({
             {/* Animated Kinetic Ambient Backdrop */}
             <ChatAmbientBackdrop active={streaming} listening={listening} />
 
-            {/* Full-Width Frosted Studio Header */}
-            <header className="relative z-10 shrink-0 border-b border-[var(--line)] bg-[var(--card)]/82 backdrop-blur-xl">
-              <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-3 px-4 sm:h-15 sm:px-6">
+            {/* Transparent Floating Studio Header (no white bar slicing the backdrop) */}
+            <header className="relative z-10 shrink-0 bg-transparent pt-[max(0.25rem,env(safe-area-inset-top))]">
+              <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
                 <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.94 }}
                     onClick={() => onToggle(false)}
                     aria-label="Back to portfolio"
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)]/80 px-2.5 font-mono text-[11px] font-medium text-[var(--fg)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--hover)] cursor-pointer"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--card)]/70 px-2.5 font-mono text-[11px] font-medium text-[var(--fg)] backdrop-blur-md transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--card)]/90 cursor-pointer"
                   >
                     <ArrowLeft className="size-3.5" />
                     <span>Back</span>
@@ -926,7 +1208,7 @@ export function PortfolioChatbot({
 
                   <span
                     aria-hidden="true"
-                    className="h-4 w-px bg-[var(--line-strong)]"
+                    className="h-4 w-px bg-[var(--line-strong)]/80"
                   />
 
                   <div
@@ -937,13 +1219,13 @@ export function PortfolioChatbot({
                       iconClassName="size-5"
                       textClassName="text-[17px]"
                     />
-                    <span className="hidden sm:inline font-mono text-[11px] text-[var(--soft)]">
-                      {privateMode ? "Private SHUBH AI" : "Ask Shubham"}
+                    <span className="font-mono text-[10.5px] font-medium tracking-[0.06em] uppercase text-[var(--accent)]">
+                      {privateMode ? "Private AI" : "AI"}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1 rounded-xl border border-[var(--line)]/70 bg-[var(--card)]/58 p-0.5 backdrop-blur-md">
                   {privateMode && (
                     <>
                       <motion.button
@@ -1026,7 +1308,7 @@ export function PortfolioChatbot({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] overflow-hidden"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[2px] overflow-hidden"
                   >
                     <div className="chat-stream-sweep h-full w-1/2 bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent" />
                   </motion.div>
@@ -1042,26 +1324,64 @@ export function PortfolioChatbot({
                 data-lenis-prevent
                 className="h-full overflow-y-auto overscroll-contain"
               >
-                <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-9">
+                <div
+                  className={
+                    messages.length === 0
+                      ? "mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-4 py-4 sm:px-6 sm:py-6"
+                      : "mx-auto w-full max-w-3xl px-4 py-4 sm:px-6 sm:py-6"
+                  }
+                >
                 {messages.length === 0 ? (
                   <motion.div
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                    className="space-y-6"
+                    transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                    className="space-y-5 sm:space-y-6"
                   >
-                    {/* Editorial Greeting */}
-                    <div className="pt-2 sm:pt-4">
-                      <p className="font-mono text-[11px] text-[var(--accent)]">
-                        Portfolio Guide · Mumbai, IN
-                      </p>
-                      <h2 className="mt-2 font-display text-[26px] sm:text-[32px] font-semibold leading-[1.14] tracking-[-0.028em] text-[var(--fg)] text-balance">
-                        Ask anything about Shubham.
-                      </h2>
-                      <p className="mt-2 text-[13.5px] leading-relaxed text-[var(--muted)]">
-                        Grounded in verified shipped projects, engineering
-                        internships, architecture decisions, and education.
-                      </p>
+                    {/* Editorial Greeting with Kinetic Orbital SHUBH AI Emblem */}
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
+                      <motion.div
+                        initial={{ scale: 0.9, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                        className="relative flex size-14 sm:size-16 shrink-0 items-center justify-center"
+                        aria-hidden="true"
+                      >
+                        <span
+                          className="shubh-ring-spin absolute inset-0 rounded-full"
+                          style={{
+                            background:
+                              "conic-gradient(from 0deg, transparent 0deg, var(--accent) 90deg, transparent 190deg, rgba(129,140,248,0.65) 280deg, transparent 360deg)",
+                            mask: "radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 1px))",
+                            WebkitMask:
+                              "radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 1px))",
+                          }}
+                        />
+                        <span className="shubh-ring-spin-reverse absolute inset-1.5 rounded-full border border-dashed border-[var(--line-strong)]" />
+                        <motion.span
+                          animate={{ scale: [1, 1.05, 1] }}
+                          transition={{
+                            duration: 3.4,
+                            repeat: Infinity,
+                            ease: "easeInOut",
+                          }}
+                          className="relative z-10 flex size-10 sm:size-11 items-center justify-center rounded-2xl border border-[var(--line-strong)] bg-[var(--card)]/90 text-[var(--fg)] shadow-[0_8px_24px_-8px_var(--accent-glow)] backdrop-blur-md"
+                        >
+                          <ShubhLogoIcon className="size-5.5 sm:size-6" />
+                        </motion.span>
+                      </motion.div>
+                      <div>
+                        <p className="font-mono text-[11px] tracking-[0.04em] text-[var(--accent)]">
+                          SHUBH AI · Mumbai, IN
+                        </p>
+                        <h2 className="mt-1 font-display text-[26px] sm:text-[32px] font-semibold leading-[1.12] tracking-[-0.028em] text-[var(--fg)] text-balance">
+                          Hey, I&apos;m SHUBH AI.
+                        </h2>
+                        <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--muted)]">
+                          Ask me anything about Shubham&apos;s projects,
+                          internships, tech stack, education, or just say hi.
+                        </p>
+                      </div>
                     </div>
 
                     {/* Interactive Topic Filter Bar with Sliding Indicator */}
@@ -1108,10 +1428,10 @@ export function PortfolioChatbot({
                     <AnimatePresence mode="wait">
                       <motion.div
                         key={topic}
-                        initial={{ opacity: 0, y: 6 }}
+                        initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                         className="overflow-hidden rounded-xl border border-[var(--line)] divide-y divide-[var(--line)] bg-[var(--card)]/74 backdrop-blur-md"
                       >
                         {activePrompts.map((question, idx) => (
@@ -1172,11 +1492,11 @@ export function PortfolioChatbot({
                         return (
                           <motion.div
                             key={msg.id}
-                            initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                            initial={{ opacity: 0, y: 12, scale: 0.975 }}
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             transition={{
-                              duration: 0.2,
-                              ease: [0.16, 1, 0.3, 1],
+                              duration: 0.26,
+                              ease: [0.22, 1, 0.36, 1],
                             }}
                             className="flex justify-end"
                           >
@@ -1194,7 +1514,7 @@ export function PortfolioChatbot({
 
                       const promptLower = (msg.userPrompt ?? "").toLowerCase();
                       const userAskedProjects =
-                        /\b(projects?|repos?|railgrid|rail grid|voicekhata|voice khata|brutalaudit|brutal audit|netalens|neta lens|advenza|negotiate|built|work)\b/.test(
+                        /\b(projects?|repos?|railgrid|rail grid|voicekhata|voice khata|indiq|ind iq|brutalaudit|brutal audit|netalens|neta lens|advenza|negotiate|built|work)\b/.test(
                           promptLower
                         );
 
@@ -1209,11 +1529,11 @@ export function PortfolioChatbot({
                       return (
                         <motion.div
                           key={msg.id}
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
+                          initial={{ opacity: 0, y: 12, scale: 0.985 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
                           transition={{
-                            duration: 0.22,
-                            ease: [0.16, 1, 0.3, 1],
+                            duration: 0.28,
+                            ease: [0.22, 1, 0.36, 1],
                           }}
                           className="flex items-start gap-2.5"
                         >
@@ -1239,14 +1559,78 @@ export function PortfolioChatbot({
                               )}
                             </div>
 
+                            {/* Inline Available Images Grid (portraits, certificates, project previews) */}
+                            {showAttachments && msg.images && msg.images.length > 0 && (
+                              <motion.div
+                                initial={{ opacity: 0, y: 8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{
+                                  duration: 0.28,
+                                  ease: [0.22, 1, 0.36, 1],
+                                }}
+                                className={`grid gap-2.5 pt-0.5 ${
+                                  msg.images.length === 1
+                                    ? "grid-cols-1 max-w-sm"
+                                    : msg.images.length === 2
+                                    ? "grid-cols-2 max-w-lg"
+                                    : "grid-cols-2 sm:grid-cols-3"
+                                }`}
+                              >
+                                {msg.images.map((img, i) => {
+                                  const isLandscape = img.orientation === "landscape";
+                                  const isContain = img.fit === "contain";
+                                  return (
+                                    <motion.button
+                                      key={`${img.src}-${i}`}
+                                      type="button"
+                                      initial={{ opacity: 0, y: 10, scale: 0.97 }}
+                                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                                      transition={{
+                                        duration: 0.26,
+                                        delay: Math.min(i * 0.05, 0.25),
+                                        ease: [0.22, 1, 0.36, 1],
+                                      }}
+                                      onClick={() => setLightboxImage(img)}
+                                      className="card-sheen group relative overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--card)]/86 text-left shadow-xs backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--line-strong)] hover:shadow-md cursor-pointer"
+                                    >
+                                      <div
+                                        className={`w-full overflow-hidden ${
+                                          isLandscape ? "aspect-[4/3]" : "aspect-[3/4]"
+                                        } ${isContain ? "bg-[var(--bg)]/80 p-2" : "bg-[var(--chip)]"}`}
+                                      >
+                                        <img
+                                          src={img.src}
+                                          alt={img.alt}
+                                          loading="lazy"
+                                          className={`h-full w-full transition-transform duration-300 ease-out group-hover:scale-[1.04] ${
+                                            isContain
+                                              ? "object-contain"
+                                              : "object-cover object-top"
+                                          }`}
+                                        />
+                                      </div>
+                                      {img.caption && (
+                                        <div className="flex items-center justify-between gap-2 border-t border-[var(--line)]/75 px-2.5 py-1.5">
+                                          <span className="truncate font-mono text-[10px] text-[var(--muted)]">
+                                            {img.caption}
+                                          </span>
+                                          <ArrowUpRight className="size-3 shrink-0 text-[var(--soft)] transition-colors group-hover:text-[var(--accent)]" />
+                                        </div>
+                                      )}
+                                    </motion.button>
+                                  );
+                                })}
+                              </motion.div>
+                            )}
+
                             {/* Project-Aware Inline Cards */}
                             {mentionedProjects.length > 0 && (
                               <motion.div
                                 initial={{ opacity: 0, y: 6 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{
-                                  duration: 0.2,
-                                  ease: [0.16, 1, 0.3, 1],
+                                  duration: 0.24,
+                                  ease: [0.22, 1, 0.36, 1],
                                 }}
                                 className="space-y-2 pt-0.5"
                               >
@@ -1276,7 +1660,11 @@ export function PortfolioChatbot({
                                           rel="noopener noreferrer"
                                           className="inline-flex items-center gap-1 text-[var(--accent)] underline decoration-[var(--accent)]/40 underline-offset-4 transition-opacity hover:opacity-80"
                                         >
-                                          <span>Live Demo</span>
+                                          <span>
+                                            {project.demoLabel
+                                              ? `${project.demoLabel} Available`
+                                              : "Live Demo"}
+                                          </span>
                                           <ArrowUpRight className="size-3" />
                                         </a>
                                       )}
@@ -1346,10 +1734,10 @@ export function PortfolioChatbot({
                               </div>
                             )}
 
-                            {/* Subtle Message Actions: Copy on success, Regenerate ONLY on error */}
+                            {/* Subtle Message Actions: Copy on success, Regenerate on error */}
                             {!streaming && (msg.text || msg.error) && (
-                              <div className="flex items-center gap-3 px-1 font-mono text-[10.5px] text-[var(--soft)]">
-                                {msg.error && lastPrompt && (
+                              <div className="flex flex-wrap items-center gap-3 px-1 font-mono text-[10.5px] text-[var(--soft)]">
+                                {msg.error && (msg.userPrompt || lastPrompt) && (
                                   <button
                                     type="button"
                                     onClick={handleRegenerate}
@@ -1383,6 +1771,46 @@ export function PortfolioChatbot({
                                 )}
                               </div>
                             )}
+
+                            {/* Smart Context-Aware Follow-Up Chips (latest completed reply only) */}
+                            {!streaming &&
+                              isLatestModel &&
+                              !msg.error &&
+                              Boolean(msg.text.trim()) && (
+                                <motion.div
+                                  initial={{ opacity: 0, y: 6 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{
+                                    duration: 0.24,
+                                    delay: 0.08,
+                                    ease: [0.22, 1, 0.36, 1],
+                                  }}
+                                  className="flex flex-wrap items-center gap-1.5 pt-1"
+                                >
+                                  {getSmartFollowUps(
+                                    msg.text,
+                                    msg.userPrompt,
+                                    Boolean(msg.images && msg.images.length > 0)
+                                  )
+                                    .filter(
+                                      (chip) =>
+                                        chip.toLowerCase() !==
+                                        (msg.userPrompt ?? "").toLowerCase().trim()
+                                    )
+                                    .slice(0, 3)
+                                    .map((chip) => (
+                                      <button
+                                        key={chip}
+                                        type="button"
+                                        onClick={() => void sendMessage(chip)}
+                                        className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--card)]/72 px-3 py-1 font-mono text-[10.5px] text-[var(--muted)] backdrop-blur-md transition-all duration-150 hover:-translate-y-[1px] hover:border-[var(--accent)]/55 hover:bg-[var(--card)] hover:text-[var(--fg)] cursor-pointer"
+                                      >
+                                        <span>{chip}</span>
+                                        <ChevronRight className="size-3 text-[var(--accent)]/80" />
+                                      </button>
+                                    ))}
+                                </motion.div>
+                              )}
                           </div>
                         </motion.div>
                       );
@@ -1411,17 +1839,17 @@ export function PortfolioChatbot({
               </AnimatePresence>
             </div>
 
-            {/* Full-Width Centered Frosted Glass Composer */}
+            {/* Floating Frosted Glass Composer (no opaque bottom white bar) */}
             <form
               onSubmit={handleSubmit}
-              className="relative z-10 shrink-0 border-t border-[var(--line)] bg-[var(--card)]/84 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl"
+              className="relative z-10 shrink-0 bg-transparent pt-2 pb-[max(0.85rem,env(safe-area-inset-bottom))]"
             >
               <div className="mx-auto w-full max-w-3xl px-4 sm:px-6">
                 <div
-                  className={`flex items-end gap-2 rounded-xl border bg-[var(--bg)]/92 px-3 py-2 transition-all duration-200 ${
+                  className={`flex items-end gap-2 rounded-2xl border bg-[var(--card)]/78 px-3.5 py-2.5 shadow-[0_14px_38px_-14px_rgba(0,0,0,0.2)] backdrop-blur-xl transition-all duration-200 ${
                     listening
                       ? "border-[var(--accent)] ring-2 ring-[var(--accent-soft)]"
-                      : "border-[var(--line)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)]"
+                      : "border-[var(--line-strong)]/80 focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)]"
                   }`}
                 >
                   <textarea
@@ -1434,7 +1862,7 @@ export function PortfolioChatbot({
                     placeholder={
                       listening
                         ? "Listening... speak your question"
-                        : "Ask Shubh about Shubham..."
+                        : "Ask SHUBH AI anything..."
                     }
                     className="max-h-32 flex-1 resize-none bg-transparent py-1 text-[14px] leading-relaxed text-[var(--fg)] placeholder:text-[var(--soft)] focus:outline-none disabled:opacity-60"
                   />
@@ -1516,9 +1944,9 @@ export function PortfolioChatbot({
             type="button"
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.96 }}
-            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             onClick={() => onToggle(true)}
-            aria-label="Open Shubh AI screen"
+            aria-label="Open SHUBH AI"
             className="group relative inline-flex h-11 items-center gap-2 overflow-hidden rounded-full border border-[var(--line-strong)] bg-[var(--fg)] px-3.5 sm:px-4 text-[var(--bg)] shadow-[0_14px_34px_-12px_rgba(16,17,20,0.55)] cursor-pointer"
           >
             <span
@@ -1536,6 +1964,52 @@ export function PortfolioChatbot({
       )}
 
       <KnowledgeBaseModal open={kbOpen} onClose={() => setKbOpen(false)} />
+
+      {/* Full-Screen Inline Image Lightbox */}
+      <AnimatePresence>
+        {lightboxImage && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setLightboxImage(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={lightboxImage.alt}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4 sm:p-6 backdrop-blur-md"
+          >
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.92 }}
+              onClick={() => setLightboxImage(null)}
+              aria-label="Close image preview"
+              className="absolute right-4 top-4 z-10 inline-flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/80 cursor-pointer"
+            >
+              <X className="size-4" />
+            </motion.button>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 6 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[88dvh] max-w-4xl flex-col items-center gap-3"
+            >
+              <img
+                src={lightboxImage.src}
+                alt={lightboxImage.alt}
+                className="max-h-[80dvh] w-auto max-w-full rounded-2xl border border-white/15 object-contain shadow-2xl"
+              />
+              {lightboxImage.caption && (
+                <p className="font-mono text-[11px] tracking-[0.02em] text-white/80">
+                  {lightboxImage.caption}
+                </p>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

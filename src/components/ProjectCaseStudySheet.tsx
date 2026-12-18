@@ -108,7 +108,11 @@ export function ProjectCaseStudySheet({
                         : undefined
                     }
                   >
-                    {isDeveloping ? "Developing Phase" : project.status}
+                    {project.statusNote
+                      ? project.statusNote
+                      : isDeveloping
+                      ? "Developing Phase"
+                      : project.status}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{project.year}</span>
@@ -370,7 +374,7 @@ export function ProjectCaseStudySheet({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-3.5 py-2 font-mono text-[11.5px] font-medium text-[var(--accent-fg)] shadow-sm transition-all hover:brightness-110"
                   >
-                    <span>Live Demo</span>
+                    <span>{project.demoLabel ? `${project.demoLabel} Available` : "Live Demo"}</span>
                     <ArrowUpRight className="size-3.5" />
                   </a>
                 )}

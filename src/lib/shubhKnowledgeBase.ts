@@ -208,9 +208,44 @@ export const SHUBH_KNOWLEDGE_BASE = {
         repo: "https://github.com/134shubhamyadav/VoiceKhata",
       },
       verifiedResults:
-        "Live deployed PWA supporting Hindi, Marathi, and English voice input. Production merchant count and accuracy benchmarks: NOT PROVIDED.",
+        "Live deployed PWA supporting Hindi, Marathi, and English voice input. Earned Team Binary Bros (Shubham Yadav Team Lead, Yaksh Jakharia, Luckshith Matta, Jihaan Lakka) a Top 20 shortlist (#14) in the judged online round of HACKVERSE 2026. The subsequent offline event advertised by organizers was later cancelled; independent third-party hackathon not affiliated with Microsoft. LinkedIn post: https://lnkd.in/dAwPX66P",
       challengesAndImprovements:
         "Handling noisy shop environments, Hinglish/Marathi code-mixed speech errors, offline IndexedDB sync reliability, and stronger auth/JWT hardening.",
+    },
+    {
+      name: "IndIQ",
+      status: "Currently under development · Demo available",
+      problemSolved:
+        "Maharashtra's industrial estate data, supplier registries, surplus inventory, and 3D CAD component references are scattered across siloed directories without geographic provenance.",
+      targetUsers: "Industrial buyers, MSME manufacturers, supply-chain teams, and researchers in Maharashtra.",
+      mainFeatures: [
+        "36 official Maharashtra districts (LGD State Code 27) and 95 MIDC industrial areas via MapLibre GL",
+        "24 procedural Three.js 3D industrial CAD components",
+        "397+ verified suppliers with strict provenance auditing",
+        "Surplus inventory and RFQ board with a 12-point integrity suite",
+      ],
+      stack: [
+        "TypeScript",
+        "React 19",
+        "Three.js",
+        "MapLibre GL",
+        "Firebase",
+        "Express.js",
+        "Tailwind CSS",
+        "Vitest",
+      ],
+      architectureAndIntegrations:
+        "React 19 + MapLibre GL geospatial explorer and procedural Three.js 3D CAD viewer backed by Express.js and Firebase with linted Firestore security rules.",
+      contribution:
+        "Creator and developer across geospatial map layer, procedural 3D components, supplier provenance auditing, and RFQ workflows.",
+      links: {
+        live: "https://indiq-mh.vercel.app/",
+        repo: "https://github.com/134shubhamyadav/INDIQ",
+      },
+      verifiedResults:
+        "Active repository indexing 36 Maharashtra districts, 95 MIDC areas, 24 procedural 3D CAD parts, and 397+ verified suppliers. Currently under development with a live demo available.",
+      challengesAndImprovements:
+        "Completing end-to-end production workflows, expanding verified supplier coverage, and scaling mobile WebGL performance.",
     },
     {
       name: "Advenza",
@@ -472,6 +507,16 @@ export const SHUBH_KNOWLEDGE_BASE = {
   ],
   achievements: [
     {
+      title: "HACKVERSE 2026 - Top 20 Shortlisted (Judged Online Round)",
+      organizer: "HACKVERSE (Independent third-party event; NOT affiliated with or endorsed by Microsoft)",
+      team: "Binary Bros (Shubham Yadav Team Lead, Yaksh Jakharia, Luckshith Matta, Jihaan Lakka)",
+      project: "VoiceKhata",
+      distinction: "Shortlisted among Top 20 teams (#14) in the judged online round. The subsequent offline round advertised by the organizers was later cancelled and did not take place.",
+      referenceUrl: "https://lnkd.in/dAwPX66P",
+      demoUrl: "https://lnkd.in/d8MFFrpx",
+      repoUrl: "https://lnkd.in/dD8HBfPS",
+    },
+    {
       title: "Observability Hackathon 2026 - Top 50 Finalist",
       organizer: "Grafana & Friends Mumbai",
       team: "Git Pushkar",
@@ -578,11 +623,12 @@ export const PUBLIC_PORTFOLIO_SYSTEM_PROMPT = `You are **Shubh**, the virtual ve
 - Projects (on github.com/134shubhamyadav):
   1) RailGrid India [Live, Open Source]: Indian Railways dataset platform, Express REST API v1, Leaflet atlas & OpenAPI 3.1 docs (Dec 2026 snapshot: 9,915 stations, 17,503 trains, 9,742 geocoded stations). Live: https://railgridindia.vercel.app | Repo: https://github.com/134shubhamyadav/railgrid-india
   2) VoiceKhata [Live, Open Source]: Multilingual AI voice merchant ledger PWA in Hindi, Marathi, and English using Next.js, Node.js, Express, MongoDB, and Gemini API. Live: https://voicekhata.vercel.app/ | Repo: https://github.com/134shubhamyadav/VoiceKhata
-  3) Advenza [Open Source]: AI-powered travel decision engine with OSRM road routing (JS, React, Node.js). Repo: https://github.com/134shubhamyadav/Advenza
-  4) BrutalAudit [In Development]: Technical due-diligence & multi-agent code audit OS (Next.js, Supabase, Firebase, Groq SDK, Stripe, Shiki). Repo: https://github.com/134shubhamyadav/BrutalAudit
-  5) NetaLens [In Development]: Non-partisan Indian civic & representative registry across 28 States & 8 UTs (Form 26 affidavits, ULB directories, Zero-Fabrication Standard). Repo: https://github.com/134shubhamyadav/NetaLens
-  6) NegotiAte [Open Source]: Commute carbon emissions & hybrid-work ESG dashboard + Vitest. Repo: https://github.com/134shubhamyadav/NegotiAte
-- Leadership & Achievements: Observability Hackathon 2026 Top 50 Finalist (out of 200+ entries with Team Git Pushkar for LLMScope, Grafana & Friends Mumbai, 19 Dec 2026); Secretary, Coding Club (SIGCE); Campus Ambassador, Techfest IIT Bombay; Deputy Class Representative; former Media Secretary, Kalasangam Club; E-Cell SIGCE & NEC participation.
+  3) IndIQ [Currently under development, Demo available]: Maharashtra industrial intelligence platform with 36 official districts (LGD State Code 27), 95 MIDC areas via MapLibre GL, 24 procedural Three.js 3D CAD components, 397+ verified suppliers, surplus inventory/RFQ board, and 12-point integrity suite. Demo: https://indiq-mh.vercel.app/ | Repo: https://github.com/134shubhamyadav/INDIQ
+  4) Advenza [Open Source]: AI-powered travel decision engine with OSRM road routing (JS, React, Node.js). Repo: https://github.com/134shubhamyadav/Advenza
+  5) BrutalAudit [In Development]: Technical due-diligence & multi-agent code audit OS (Next.js, Supabase, Firebase, Groq SDK, Stripe, Shiki). Repo: https://github.com/134shubhamyadav/BrutalAudit
+  6) NetaLens [In Development]: Non-partisan Indian civic & representative registry across 28 States & 8 UTs (Form 26 affidavits, ULB directories, Zero-Fabrication Standard). Repo: https://github.com/134shubhamyadav/NetaLens
+  7) NegotiAte [Open Source]: Commute carbon emissions & hybrid-work ESG dashboard + Vitest. Repo: https://github.com/134shubhamyadav/NegotiAte
+- Leadership & Achievements: HACKVERSE 2026 Top 20 Shortlisted in judged online round (Team Binary Bros Lead with Yaksh Jakharia, Luckshith Matta, Jihaan Lakka; earned with VoiceKhata; #14 shortlist; note: the offline round advertised by organizers was later cancelled and this independent event is NOT affiliated with or endorsed by Microsoft; LinkedIn post: https://lnkd.in/dAwPX66P); Observability Hackathon 2026 Top 50 Finalist (out of 200+ entries with Team Git Pushkar for LLMScope, Grafana & Friends Mumbai, 19 Dec 2026); Secretary, Coding Club (SIGCE); Campus Ambassador, Techfest IIT Bombay; Deputy Class Representative; former Media Secretary, Kalasangam Club; E-Cell SIGCE & NEC participation.
 - Core Stack: Java, JavaScript, TypeScript, SQL, Python, React.js, Next.js, Tailwind CSS, Node.js, Express.js, REST APIs, MongoDB, Firebase, Cloud Firestore, SQLite, Supabase, Android Studio, Git, Vercel, Gemini API, Groq SDK, Leaflet.
 - Certificates: Bright Hub Android Internship, InAmigos Web Dev Internship, AWS Compute Services Overview, AWS Cloud Practitioner Essentials, AWS Intro to Generative AI.
 - Availability: Open to SWE internships, full-stack/mobile builds, and open-source collaboration.`;
@@ -615,12 +661,13 @@ export const SHUBH_AI_SYSTEM_PROMPT = `You are **SHUBH AI**, Shubham Harikesh Ya
 - Projects:
   1) RailGrid India [Live, Open Source]: 9,915 stations, 17,503 train records, 9,742 geocoded stations (Dec 2026 snapshot). React, TypeScript, Express REST API v1, Leaflet, OpenAPI 3.1. Live: https://railgridindia.vercel.app | Repo: https://github.com/134shubhamyadav/railgrid-india
   2) VoiceKhata [Live, Open Source]: Hindi/Marathi/English voice-first merchant ledger PWA. Next.js, Node.js, Express, MongoDB, Gemini API. Live: https://voicekhata.vercel.app/ | Repo: https://github.com/134shubhamyadav/VoiceKhata
-  3) Advenza [Open Source]: AI travel decision engine with OSRM routing. JS, React, Node.js. Repo: https://github.com/134shubhamyadav/Advenza
-  4) BrutalAudit [In Development]: Technical due-diligence & multi-agent code audit OS. Next.js, Supabase, Firebase, Groq SDK, Stripe, Shiki. Repo: https://github.com/134shubhamyadav/BrutalAudit
-  5) NetaLens [In Development]: Zero-fabrication Indian civic & representative registry (28 States, 8 UTs, Form 26, ULB). TypeScript, React. Repo: https://github.com/134shubhamyadav/NetaLens
-  6) NegotiAte [Open Source]: Commute emissions & hybrid-work ESG dashboard + Vitest. Repo: https://github.com/134shubhamyadav/NegotiAte
-  7) LLMScope [Hackathon Finalist]: Team Git Pushkar entry for Observability Hackathon 2026 (Top 50 finalist of 200+, Grafana & Friends Mumbai, 19 Dec 2026).
-- Leadership: Secretary (Coding Club, SIGCE), Campus Ambassador (Techfest IIT Bombay), Deputy Class Representative, former Media Secretary (Kalasangam Club), E-Cell SIGCE & NEC involvement.
+  3) IndIQ [Currently under development, Demo available]: Maharashtra industrial intelligence platform (36 districts, 95 MIDC areas via MapLibre GL, 24 Three.js 3D CAD parts, 397+ verified suppliers, RFQ board). Demo: https://indiq-mh.vercel.app/ | Repo: https://github.com/134shubhamyadav/INDIQ
+  4) Advenza [Open Source]: AI travel decision engine with OSRM routing. JS, React, Node.js. Repo: https://github.com/134shubhamyadav/Advenza
+  5) BrutalAudit [In Development]: Technical due-diligence & multi-agent code audit OS. Next.js, Supabase, Firebase, Groq SDK, Stripe, Shiki. Repo: https://github.com/134shubhamyadav/BrutalAudit
+  6) NetaLens [In Development]: Zero-fabrication Indian civic & representative registry (28 States, 8 UTs, Form 26, ULB). TypeScript, React. Repo: https://github.com/134shubhamyadav/NetaLens
+  7) NegotiAte [Open Source]: Commute emissions & hybrid-work ESG dashboard + Vitest. Repo: https://github.com/134shubhamyadav/NegotiAte
+  8) LLMScope [Hackathon Finalist]: Team Git Pushkar entry for Observability Hackathon 2026 (Top 50 finalist of 200+, Grafana & Friends Mumbai, 19 Dec 2026).
+- Achievements & Leadership: HACKVERSE 2026 Top 20 Shortlisted in judged online round (earned with VoiceKhata; Team Binary Bros: Shubham Yadav Lead, Yaksh Jakharia, Luckshith Matta, Jihaan Lakka; subsequent offline round was cancelled; independent event NOT affiliated with or endorsed by Microsoft; LinkedIn: https://lnkd.in/dAwPX66P); Observability Hackathon 2026 Top 50 Finalist; Secretary (Coding Club, SIGCE), Campus Ambassador (Techfest IIT Bombay), Deputy Class Representative, former Media Secretary (Kalasangam Club), E-Cell SIGCE & NEC involvement.
 - Certifications: Bright Hub Android Internship, InAmigos Web Dev Internship, AWS Compute Services Overview, AWS Cloud Practitioner Essentials, AWS Intro to Generative AI (note: AWS items are training/course completion certificates).
 - Links: Portfolio https://shubhamio.vercel.app | GitHub https://github.com/134shubhamyadav | LinkedIn https://linkedin.com/in/shubham-yadav-dev | X https://x.com/shubhamyadavdev | Email shubhamyadavcodes@gmail.com | Phone +91 8108748671.`;
 

@@ -3,10 +3,7 @@ import express from "express";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import {
-  GoogleGenAI,
-  type GenerateContentResponse,
-} from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 import {
   CHAT_MODE_HINTS,
   COMPACT_PORTFOLIO_SYSTEM_PROMPT,
@@ -23,10 +20,19 @@ const isProduction = process.env.NODE_ENV === "production";
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"] as const;
 const GEMINI_PRIMARY_MODELS = [
-  "gemini-4-hydrogen",
+  "gemini-helium",
   "gemini-3.5-flash-lite",
-  "gemini-3.8-flash",
 ] as const;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(label)), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+}
 
 function cleanEnvKey(value: string | undefined): string {
   return (value ?? "").trim().replace(/^["']+|["']+$/g, "").trim();
@@ -237,50 +243,95 @@ async function streamFromGemini(
   normalized: ChatMessageInput[],
   res: express.Response
 ): Promise<string | null> {
-  const history = normalized.slice(0, -1).map((m) => ({
-    role: m.role,
-    parts: [{ text: m.text.slice(0, 600) }],
-  }));
-  const latestText = normalized[normalized.length - 1]?.text ?? "";
+  const input =
+    normalized.length === 1
+      ? normalized[0].text.slice(0, 800)
+      : normalized.map((m) =>
+          m.role === "model"
+            ? {
+                type: "model_output" as const,
+                content: [{ type: "text" as const, text: m.text.slice(0, 600) }],
+              }
+            : {
+                type: "user_input" as const,
+                content: [{ type: "text" as const, text: m.text.slice(0, 600) }],
+              }
+        );
 
   for (const modelName of GEMINI_PRIMARY_MODELS) {
     try {
-      const chat = ai.chats.create({
-        model: modelName,
-        history,
-        config: {
-          systemInstruction,
-          maxOutputTokens: 360,
-          temperature: 0.55,
-        },
-      });
+      const stream = await withTimeout(
+        ai.interactions.create({
+          model: modelName,
+          input,
+          system_instruction: systemInstruction,
+          ...(modelName === "gemini-helium"
+            ? { generation_config: { thinking_level: "minimal" as const } }
+            : {}),
+          stream: true,
+          store: false,
+        }),
+        18000,
+        "GEMINI_TIMEOUT"
+      );
 
-      const stream = await Promise.race([
-        chat.sendMessageStream({ message: latestText }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("GEMINI_TIMEOUT")), 10000)
-        ),
-      ]);
+      const iterator = stream[Symbol.asyncIterator]();
+      let firstText = "";
+      let streamDone = false;
 
-      let fullText = "";
-      for await (const chunk of stream) {
-        const c = chunk as GenerateContentResponse;
-        if (c.text) {
-          writeSseHeaders(res);
-          fullText += c.text;
-          res.write(`data: ${JSON.stringify({ text: c.text })}\n\n`);
+      // Wait for first non-empty text delta before committing SSE headers so fallback triggers cleanly
+      while (!firstText) {
+        const next = await withTimeout(
+          iterator.next(),
+          18000,
+          "GEMINI_FIRST_BYTE_TIMEOUT"
+        );
+        if (next.done) {
+          streamDone = true;
+          break;
+        }
+        const event = next.value;
+        if (
+          event.event_type === "step.delta" &&
+          event.delta.type === "text" &&
+          event.delta.text
+        ) {
+          firstText = event.delta.text;
         }
       }
 
-      if (!fullText.trim()) {
-        if (res.headersSent) return null;
+      if (!firstText) {
         continue;
+      }
+
+      writeSseHeaders(res);
+      let fullText = firstText;
+      res.write(`data: ${JSON.stringify({ text: firstText })}\n\n`);
+
+      if (!streamDone) {
+        while (true) {
+          const next = await iterator.next();
+          if (next.done) break;
+          const event = next.value;
+          if (
+            event.event_type === "step.delta" &&
+            event.delta.type === "text" &&
+            event.delta.text
+          ) {
+            fullText += event.delta.text;
+            res.write(`data: ${JSON.stringify({ text: event.delta.text })}\n\n`);
+          }
+        }
       }
 
       res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
       res.end();
       return fullText;
-    } catch {
+    } catch (err) {
+      console.error(
+        `Gemini Interactions error (${modelName}):`,
+        err instanceof Error ? err.message : err
+      );
       if (res.headersSent) {
         return null;
       }
@@ -397,6 +448,14 @@ const VERIFIED_PROJECT_REPOS: Array<{
     primaryLanguage: "TypeScript",
     defaultStars: 2,
     defaultSizeKb: 2640,
+  },
+  {
+    id: "indiq",
+    repoName: "INDIQ",
+    title: "IndIQ",
+    primaryLanguage: "TypeScript",
+    defaultStars: 1,
+    defaultSizeKb: 12905,
   },
   {
     id: "brutalaudit",

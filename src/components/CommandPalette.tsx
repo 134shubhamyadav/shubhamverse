@@ -17,6 +17,7 @@ import {
   Sun,
   User,
   X,
+  Zap,
 } from "lucide-react";
 import { ShubhLogoIcon } from "@/src/components/Icons";
 import { usePortfolio } from "@/src/context/PortfolioContext";
@@ -38,11 +39,13 @@ export function CommandPalette({
   open,
   onClose,
   onOpenResume,
+  onOpenBrief,
   onOpenChat,
 }: {
   open: boolean;
   onClose: () => void;
   onOpenResume: () => void;
+  onOpenBrief?: () => void;
   onOpenChat: () => void;
 }) {
   const { site, theme, toggleTheme, navigate, showToast, exportSiteConfig } =
@@ -76,6 +79,22 @@ export function CommandPalette({
           onOpenChat();
         },
       },
+      ...(onOpenBrief
+        ? [
+            {
+              id: "action-brief",
+              group: "Actions" as const,
+              title: "Open 60-Second Recruiter Brief",
+              subtitle: "Zero-scroll snapshot: CGPA, internships, top demos & resume",
+              keywords: "recruiter summary brief snapshot hire hr",
+              icon: <Zap className="size-4" />,
+              action: () => {
+                onClose();
+                onOpenBrief();
+              },
+            },
+          ]
+        : []),
       {
         id: "action-resume",
         group: "Actions",
@@ -150,7 +169,7 @@ export function CommandPalette({
         id: "nav-projects",
         group: "Navigation",
         title: "Projects",
-        subtitle: "RailGrid India, VoiceKhata, BrutalAudit, NetaLens, Advenza + more",
+        subtitle: "RailGrid India, VoiceKhata, IndIQ, BrutalAudit, NetaLens + more",
         icon: <FolderGit2 className="size-4" />,
         action: () => {
           navigate("projects");
@@ -248,6 +267,7 @@ export function CommandPalette({
     navigate,
     onClose,
     onOpenResume,
+    onOpenBrief,
     onOpenChat,
     toggleTheme,
     showToast,

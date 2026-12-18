@@ -7,10 +7,15 @@ interface ChatAmbientBackdropProps {
 }
 
 /**
- * Lightweight, compositor-friendly ambient background for the Shubh AI chat panel.
- * Combines slow drifting CSS aurora fields with a whisper-quiet pointer-reactive
- * silk-wave canvas that subtly responds when Shubh is thinking, streaming, or listening.
- * Respects light/dark theme tokens, visibilitychange pausing, and prefers-reduced-motion.
+ * 120Hz compositor-friendly ambient living backdrop for SHUBH AI.
+ * Combines:
+ * - Three GPU-promoted drifting aurora light fields (pure translate3d/scale)
+ * - Diagonal ambient caustic light glide
+ * - Frame-rate-independent canvas rendering:
+ *     * 5 dual-harmonic refractive silk ribbons with pointer attraction
+ *     * Luminous drifting constellation particles with distance-faded filaments
+ *     * Soft pointer-following caustic glow that intensifies when thinking/listening
+ * - Automatically pauses on tab hide and respects prefers-reduced-motion.
  */
 export function ChatAmbientBackdrop({
   active = false,
@@ -27,7 +32,7 @@ export function ChatAmbientBackdrop({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
     const isDark = theme === "dark";
@@ -43,92 +48,169 @@ export function ChatAmbientBackdrop({
     let lastTs = performance.now();
     let energy = 0;
 
-    const pointer = { x: 0.72, y: 0.28, tx: 0.72, ty: 0.28 };
+    const pointer = { x: 0.68, y: 0.3, tx: 0.68, ty: 0.3 };
 
-    // Deterministic gentle floating motes (no jarring flicker)
-    const motes = Array.from({ length: 18 }, (_, i) => ({
-      x: ((i * 37) % 100) / 100,
-      y: ((i * 53 + 17) % 100) / 100,
-      r: 1 + (i % 3) * 0.55,
-      speed: 0.012 + (i % 5) * 0.004,
-      offset: i * 1.15,
+    // Deterministic drifting constellation nodes (frame-rate independent)
+    const nodes = Array.from({ length: 30 }, (_, i) => ({
+      bx: ((i * 31 + 11) % 97) / 97,
+      by: ((i * 47 + 23) % 97) / 97,
+      vx: (((i * 19) % 11) - 5) * 0.0022,
+      vy: -(0.006 + (i % 6) * 0.0022),
+      r: 1.0 + (i % 4) * 0.45,
+      offset: i * 0.92,
+      x: 0,
+      y: 0,
+    }));
+
+    // Subtle rising shimmer sparks
+    const sparks = Array.from({ length: 14 }, (_, i) => ({
+      x: ((i * 43 + 7) % 100) / 100,
+      y: ((i * 61 + 13) % 100) / 100,
+      speed: 0.018 + (i % 5) * 0.0055,
+      len: 14 + (i % 4) * 8,
+      offset: i * 1.4,
     }));
 
     const drawFrame = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      // Clamped dt keeps animation perfectly smooth across 60Hz, 90Hz, 120Hz, 144Hz
+      const dt = Math.min(0.05, Math.max(0.0005, (now - lastTs) / 1000));
       lastTs = now;
 
       const targetEnergy = listeningRef.current
-        ? 1.15
+        ? 1.25
         : activeRef.current
-        ? 0.85
+        ? 0.92
         : 0;
-      energy += (targetEnergy - energy) * Math.min(1, dt * 4);
-      phase += dt * (0.42 + energy * 0.72);
+      // Exponential smoothing independent of refresh rate
+      const energyLerp = 1 - Math.exp(-dt * 4.5);
+      energy += (targetEnergy - energy) * energyLerp;
+      phase += dt * (0.48 + energy * 0.85);
 
-      pointer.x += (pointer.tx - pointer.x) * 0.05;
-      pointer.y += (pointer.ty - pointer.y) * 0.05;
+      const ptrLerp = 1 - Math.exp(-dt * 6.0);
+      pointer.x += (pointer.tx - pointer.x) * ptrLerp;
+      pointer.y += (pointer.ty - pointer.y) * ptrLerp;
 
       ctx.clearRect(0, 0, width, height);
       if (width <= 1 || height <= 1) return;
 
-      // Subtle pointer-following caustic glow
+      // 1. Soft pointer-reactive caustic bloom
       const glowX = width * pointer.x;
       const glowY = height * pointer.y;
-      const glowR = Math.max(width, height) * (0.42 + energy * 0.08);
+      const glowR = Math.max(width, height) * (0.44 + energy * 0.1);
       const glow = ctx.createRadialGradient(glowX, glowY, 0, glowX, glowY, glowR);
       if (isDark) {
-        glow.addColorStop(0, `rgba(59, 130, 246, ${0.11 + energy * 0.06})`);
-        glow.addColorStop(0.55, `rgba(37, 99, 235, ${0.04 + energy * 0.025})`);
+        glow.addColorStop(0, `rgba(59, 130, 246, ${0.15 + energy * 0.08})`);
+        glow.addColorStop(0.45, `rgba(99, 102, 241, ${0.05 + energy * 0.035})`);
         glow.addColorStop(1, "rgba(0, 0, 0, 0)");
       } else {
-        glow.addColorStop(0, `rgba(37, 99, 235, ${0.085 + energy * 0.05})`);
-        glow.addColorStop(0.55, `rgba(59, 130, 246, ${0.03 + energy * 0.02})`);
+        glow.addColorStop(0, `rgba(37, 99, 235, ${0.11 + energy * 0.06})`);
+        glow.addColorStop(0.48, `rgba(59, 130, 246, ${0.04 + energy * 0.025})`);
         glow.addColorStop(1, "rgba(255, 255, 255, 0)");
       }
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, width, height);
 
-      // 3 fine refractive silk ribbons
+      // 2. Five dual-harmonic refractive silk ribbons
       ctx.save();
-      ctx.lineWidth = 1;
-      for (let i = 0; i < 3; i++) {
+      const ribbonCount = 5;
+      const step = Math.max(12, Math.floor(width / 36));
+      for (let i = 0; i < ribbonCount; i++) {
         ctx.beginPath();
-        const baseY = height * (0.24 + i * 0.25);
-        const amp = (12 + i * 5) * (1 + energy * 0.35);
-        const step = Math.max(14, Math.floor(width / 28));
+        const baseY = height * (0.14 + i * 0.185);
+        const amp = (14 + (i % 3) * 7) * (1 + energy * 0.38);
         for (let x = 0; x <= width + step; x += step) {
           const nx = x / width;
+          const distPtr = nx - pointer.x;
+          const magnet = Math.exp(-distPtr * distPtr * 10) * (pointer.y - 0.5) * 28;
           const wave =
-            Math.sin(nx * 4.4 + phase * (1.1 + i * 0.24) + i * 1.4) * amp +
-            Math.cos(nx * 2.3 - phase * 0.75 + i) * (amp * 0.45) +
-            (pointer.y - 0.5) * 18 * Math.sin(nx * Math.PI);
+            Math.sin(nx * (3.6 + i * 0.45) + phase * (0.95 + i * 0.18) + i * 1.25) * amp +
+            Math.cos(nx * 2.1 - phase * 0.65 + i * 0.8) * (amp * 0.48) +
+            magnet;
           const y = baseY + wave;
           if (x === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
         const alpha = isDark
-          ? 0.075 - i * 0.015 + energy * 0.04
-          : 0.085 - i * 0.018 + energy * 0.045;
+          ? 0.095 - i * 0.011 + energy * 0.055
+          : 0.105 - i * 0.012 + energy * 0.055;
+        ctx.lineWidth = i === 1 || i === 3 ? 1.25 : 0.85;
         ctx.strokeStyle = isDark
-          ? `rgba(147, 197, 253, ${alpha})`
-          : `rgba(37, 99, 235, ${alpha})`;
+          ? i % 2 === 0
+            ? `rgba(147, 197, 253, ${alpha})`
+            : `rgba(129, 140, 248, ${alpha * 0.9})`
+          : i % 2 === 0
+          ? `rgba(37, 99, 235, ${alpha})`
+          : `rgba(79, 70, 229, ${alpha * 0.78})`;
         ctx.stroke();
       }
       ctx.restore();
 
-      // Soft drifting ambient motes
-      for (const m of motes) {
-        const mx =
-          ((m.x + Math.sin(phase * 0.45 + m.offset) * 0.045 + 1) % 1) * width;
-        const my =
-          ((m.y - phase * m.speed + Math.cos(phase * 0.35 + m.offset) * 0.02 + 10) %
-            1) *
-          height;
-        const pulse = 0.45 + 0.55 * Math.sin(phase * 1.3 + m.offset);
-        const alpha = (isDark ? 0.22 : 0.19) * pulse * (1 + energy * 0.35);
+      // 3. Subtle rising optical streaks
+      ctx.save();
+      ctx.lineCap = "round";
+      for (const s of sparks) {
+        const sx =
+          ((s.x + Math.sin(phase * 0.25 + s.offset) * 0.03 + 1) % 1) * width;
+        const sy =
+          ((s.y - phase * s.speed + 20) % 1) * height;
+        const pulse = 0.25 + 0.75 * Math.max(0, Math.sin(phase * 1.2 + s.offset));
+        const a = (isDark ? 0.16 : 0.12) * pulse * (1 + energy * 0.45);
+        const grad = ctx.createLinearGradient(sx, sy, sx, sy + s.len);
+        if (isDark) {
+          grad.addColorStop(0, `rgba(147, 197, 253, 0)`);
+          grad.addColorStop(1, `rgba(147, 197, 253, ${a})`);
+        } else {
+          grad.addColorStop(0, `rgba(37, 99, 235, 0)`);
+          grad.addColorStop(1, `rgba(37, 99, 235, ${a})`);
+        }
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.arc(mx, my, m.r, 0, Math.PI * 2);
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx, sy + s.len);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 4. Drifting constellation nodes & connected filaments
+      const maxDist = Math.min(138, Math.max(84, width * 0.15));
+      const maxDistSq = maxDist * maxDist;
+
+      for (const n of nodes) {
+        const nx = (n.bx + phase * n.vx + Math.sin(phase * 0.4 + n.offset) * 0.035 + 10) % 1;
+        const ny = (n.by + phase * n.vy + Math.cos(phase * 0.35 + n.offset) * 0.02 + 10) % 1;
+        n.x = nx * width;
+        n.y = ny * height;
+      }
+
+      ctx.save();
+      ctx.lineWidth = 0.75;
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= maxDistSq) continue;
+          const ratio = 1 - Math.sqrt(d2) / maxDist;
+          const lineAlpha = (isDark ? 0.13 : 0.11) * ratio * (1 + energy * 0.45);
+          ctx.strokeStyle = isDark
+            ? `rgba(147, 197, 253, ${lineAlpha})`
+            : `rgba(37, 99, 235, ${lineAlpha})`;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      for (const n of nodes) {
+        const pulse = 0.45 + 0.55 * Math.sin(phase * 1.45 + n.offset);
+        const alpha = (isDark ? 0.34 : 0.28) * pulse * (1 + energy * 0.4);
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r * (1 + energy * 0.18), 0, Math.PI * 2);
         ctx.fillStyle = isDark
           ? `rgba(147, 197, 253, ${alpha})`
           : `rgba(37, 99, 235, ${alpha})`;
@@ -138,7 +220,7 @@ export function ChatAmbientBackdrop({
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
       canvas.width = Math.floor(width * dpr);
@@ -214,41 +296,67 @@ export function ChatAmbientBackdrop({
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 overflow-hidden select-none"
     >
-      {/* Layer 1: GPU-composited drifting atmospheric aurora fields */}
+      {/* Layer 1: Three GPU-composited drifting aurora fields */}
       <div
-        className={`chat-orb-primary absolute -top-24 -right-20 h-64 w-64 rounded-full blur-3xl transition-opacity duration-500 ${
-          active || listening ? "opacity-100" : "opacity-75"
+        className={`chat-orb-primary absolute -top-28 -right-24 h-80 w-80 rounded-full transition-opacity duration-500 ${
+          active || listening ? "opacity-100" : "opacity-80"
         }`}
         style={{
           background:
             theme === "dark"
-              ? "radial-gradient(circle, rgba(59,130,246,0.22) 0%, rgba(37,99,235,0.06) 55%, transparent 75%)"
-              : "radial-gradient(circle, rgba(37,99,235,0.14) 0%, rgba(59,130,246,0.05) 55%, transparent 75%)",
+              ? "radial-gradient(circle, rgba(59,130,246,0.28) 0%, rgba(37,99,235,0.09) 48%, transparent 72%)"
+              : "radial-gradient(circle, rgba(37,99,235,0.18) 0%, rgba(59,130,246,0.06) 48%, transparent 72%)",
         }}
       />
       <div
-        className={`chat-orb-secondary absolute -bottom-24 -left-20 h-64 w-64 rounded-full blur-3xl transition-opacity duration-500 ${
-          active || listening ? "opacity-95" : "opacity-65"
+        className={`chat-orb-secondary absolute -bottom-28 -left-24 h-80 w-80 rounded-full transition-opacity duration-500 ${
+          active || listening ? "opacity-95" : "opacity-72"
         }`}
         style={{
           background:
             theme === "dark"
-              ? "radial-gradient(circle, rgba(96,165,250,0.14) 0%, rgba(30,64,175,0.05) 55%, transparent 75%)"
-              : "radial-gradient(circle, rgba(148,163,184,0.18) 0%, rgba(37,99,235,0.04) 55%, transparent 75%)",
+              ? "radial-gradient(circle, rgba(99,102,241,0.2) 0%, rgba(37,99,235,0.07) 48%, transparent 72%)"
+              : "radial-gradient(circle, rgba(99,102,241,0.12) 0%, rgba(59,130,246,0.04) 48%, transparent 72%)",
+        }}
+      />
+      <div
+        className={`chat-orb-tertiary absolute top-1/3 left-1/4 h-72 w-72 rounded-full transition-opacity duration-500 ${
+          active || listening ? "opacity-90" : "opacity-55"
+        }`}
+        style={{
+          background:
+            theme === "dark"
+              ? "radial-gradient(circle, rgba(56,189,248,0.14) 0%, rgba(30,64,175,0.04) 50%, transparent 72%)"
+              : "radial-gradient(circle, rgba(56,189,248,0.11) 0%, rgba(37,99,235,0.03) 50%, transparent 72%)",
         }}
       />
 
-      {/* Layer 2: Interactive silk-wave & drifting mote canvas */}
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
-
-      {/* Layer 3: Subtle masked architectural dot matrix for crisp editorial depth */}
+      {/* Layer 2: Subtle diagonal sweeping ambient light beam */}
       <div
-        className="bg-dot-matrix absolute inset-0 opacity-[0.26]"
+        className="chat-beam-glide absolute -inset-y-20 w-[42%]"
+        style={{
+          background:
+            theme === "dark"
+              ? "linear-gradient(90deg, transparent 0%, rgba(96,165,250,0.06) 50%, transparent 100%)"
+              : "linear-gradient(90deg, transparent 0%, rgba(37,99,235,0.05) 50%, transparent 100%)",
+        }}
+      />
+
+      {/* Layer 3: 120Hz delta-timed silk waves, optical streaks & constellation network */}
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-0 h-full w-full"
+        style={{ transform: "translate3d(0, 0, 0)" }}
+      />
+
+      {/* Layer 4: Masked architectural dot matrix */}
+      <div
+        className="bg-dot-matrix absolute inset-0 opacity-[0.22]"
         style={{
           maskImage:
-            "radial-gradient(ellipse 85% 75% at 50% 45%, black 20%, transparent 100%)",
+            "radial-gradient(ellipse 85% 75% at 50% 45%, black 18%, transparent 100%)",
           WebkitMaskImage:
-            "radial-gradient(ellipse 85% 75% at 50% 45%, black 20%, transparent 100%)",
+            "radial-gradient(ellipse 85% 75% at 50% 45%, black 18%, transparent 100%)",
         }}
       />
     </div>

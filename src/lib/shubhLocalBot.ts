@@ -40,9 +40,9 @@ export interface ShubhRouteDecision {
 }
 
 const GREETING_REPLIES = [
-  "Hey! I'm **Shubh**, Shubham's virtual self. Ask me anything about my projects, stack, internships, or whatever's on your mind.",
-  "Hello! You're chatting with **Shubh**, my virtual twin on this portfolio. Want to check out **RailGrid India**, **VoiceKhata**, or ask something else?",
-  "Hey there! I'm **Shubh**. Ask me anything about what I've built, my background, or just say what's up.",
+  "Hey! I'm **SHUBH AI**, Shubham's virtual twin. Ask me anything about my projects, stack, internships, or whatever's on your mind.",
+  "Hello! You're chatting with **SHUBH AI**. Want to explore **RailGrid India**, **VoiceKhata**, check live Mumbai time, or ask something else?",
+  "Hey there! I'm **SHUBH AI**. Ask me anything about what I've built, my background, or just say what's up.",
 ];
 
 function pickDeterministicGreeting(seed: string): string {
@@ -349,9 +349,56 @@ export function verifyAndRouteShubhQuery(
     return {
       source: "memory",
       reply:
-        "I'm **Shubh**, the virtual version of **Shubham Yadav**. You can ask me about my **projects**, **tech stack**, **internships**, **hackathon work**, **education**, or just chat casually.",
+        "I'm **SHUBH AI**, the virtual version of **Shubham Yadav**. You can ask me about my **projects**, **tech stack**, **internships**, **hackathon work**, **education**, live **Mumbai (IST) time**, or just chat casually.",
       reason: "verified-identity",
     };
+  }
+
+  // 5a. Instant live Mumbai (IST) time & date (zero tokens, works offline)
+  const asksDate = /\b(date|day is it|today|todays)\b/.test(norm);
+  const asksTime = /\b(time|clock)\b/.test(norm);
+  if (
+    wordCount <= 9 &&
+    (asksTime || asksDate) &&
+    !/\b(timeline|runtime|realtime|real time|full time|part time|overtime|free time|response time|load time|delivery time|lead time|time complexity|date of birth|birth date|dob|certificate date|graduation date|day to day|one day|someday|every day|everyday)\b/.test(
+      norm
+    ) &&
+    /\b(current|now|right now|today|todays|ist|india|mumbai|what|whats|tell|check|live|is it|day is it|date|time)\b/.test(
+      norm
+    )
+  ) {
+    try {
+      const now = new Date();
+      const istTime = new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: true,
+      }).format(now);
+      const istDate = new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata",
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(now);
+
+      const reply =
+        asksDate && !asksTime
+          ? `Today is **${istDate}** (Mumbai, IST).`
+          : asksTime && !asksDate
+          ? `It's currently **${istTime} IST** in Mumbai (${istDate}).`
+          : `It's currently **${istTime} IST** on **${istDate}** in Mumbai, India.`;
+
+      return {
+        source: "memory",
+        reply,
+        reason: "verified-live-ist-clock",
+      };
+    } catch {
+      // fall through to live AI if Intl timezone fails
+    }
   }
 
   // Stage 1 gate: defer conversational, meta, personal, live-stat, or analytical questions to live AI
@@ -393,6 +440,7 @@ export function verifyAndRouteShubhQuery(
   const mentionedProjects = [
     { key: "railgrid", re: /\brail\s*grid\b/ },
     { key: "voicekhata", re: /\bvoice\s*khata\b/ },
+    { key: "indiq", re: /\bind\s*iq\b/ },
     { key: "brutalaudit", re: /\bbrutal\s*audit\b/ },
     { key: "netalens", re: /\bneta\s*lens\b/ },
     { key: "advenza", re: /\badvenza\b/ },
@@ -418,11 +466,22 @@ export function verifyAndRouteShubhQuery(
       case "voicekhata":
         return acceptIfVerified(
           `**VoiceKhata** is my live multilingual AI voice-first digital merchant ledger (Khata) supporting Hindi, Marathi, and English voice entry.
+- **Achievement:** Shortlisted among **Top 20 teams in the judged online round of HACKVERSE 2026** (Team **Binary Bros**, Lead; the advertised offline round was later cancelled, independent event not affiliated with Microsoft).
 - Handles customer credit and payment tracking with Gemini integration over REST APIs
 - Built with \`Next.js\`, \`Node.js\`, \`Express.js\`, \`MongoDB\`, \`Gemini API\`, and \`PWA\`
-- Links: [Live App](https://voicekhata.vercel.app/) · [GitHub Repo](https://github.com/134shubhamyadav/VoiceKhata)`,
+- Links: [Live App](https://voicekhata.vercel.app/) · [GitHub Repo](https://github.com/134shubhamyadav/VoiceKhata) · [LinkedIn Post](https://lnkd.in/dAwPX66P)`,
           ["voicekhata", "voice", "khata", "project", "app"],
           "project-voicekhata"
+        );
+
+      case "indiq":
+        return acceptIfVerified(
+          `**IndIQ** *(Currently under development · Demo available)* is my Maharashtra industrial intelligence platform mapping official MIDC estates, verified suppliers, and procedural 3D industrial CAD components.
+- Covers **36 Maharashtra districts** (LGD State Code 27), **95 MIDC industrial areas** via MapLibre GL, **24 procedural Three.js 3D CAD parts**, and **397+ verified suppliers** with provenance auditing
+- Built with \`TypeScript\`, \`React 19\`, \`Three.js\`, \`MapLibre GL\`, \`Firebase\`, \`Express.js\`, and \`Vitest\`
+- Links: [Live Demo](https://indiq-mh.vercel.app/) · [GitHub Repo](https://github.com/134shubhamyadav/INDIQ)`,
+          ["indiq", "ind", "iq", "midc", "maharashtra", "project", "app", "demo"],
+          "project-indiq"
         );
 
       case "brutalaudit":
@@ -569,6 +628,7 @@ export function verifyAndRouteShubhQuery(
       `Here are the main projects I've built (all on [GitHub](https://github.com/134shubhamyadav)):
 - **RailGrid India** *(Live / Open Source)*: Indian Railways dataset, REST API v1 & Leaflet atlas (9,915 stations, 17,503 trains, 9,742 geocoded)
 - **VoiceKhata** *(Live / Open Source)*: Multilingual AI voice merchant ledger in Hindi, Marathi & English
+- **IndIQ** *(Under Dev · Demo Available)*: Maharashtra industrial intelligence platform (36 districts, 95 MIDC areas, 24 Three.js 3D parts, 397+ suppliers) · [Demo](https://indiq-mh.vercel.app/)
 - **Advenza** *(Open Source)*: AI-powered travel decision engine with OSRM road routing
 - **BrutalAudit** *(In Development)*: Multi-agent AI code auditing & technical due-diligence OS
 - **NetaLens** *(In Development)*: Zero-fabrication Indian civic & representative registry (28 States, 8 UTs)
@@ -611,16 +671,24 @@ export function verifyAndRouteShubhQuery(
 
   // 11. Leadership & Hackathon Achievements
   if (
-    /\b(hackathon|leadership|achievement|award|club|techfest|grafana|llmscope|finalist|ecell|e-cell|nec|kalasangam)\b/.test(
+    /\b(hackathon|hackverse|microsoft|hyderabad|binary\s*bros|roadshow|leadership|achievement|award|club|techfest|grafana|llmscope|finalist|ecell|e-cell|nec|kalasangam)\b/.test(
       norm
     )
   ) {
     return acceptIfVerified(
       `Here's my hackathon and campus leadership background:
+- **HACKVERSE 2026 (Top 20 Shortlisted · Judged Online Round):** Shortlisted (#14) with **VoiceKhata** as Team **Binary Bros** (Shubham Yadav Team Lead, Yaksh Jakharia, Luckshith Matta, Jihaan Lakka). The subsequent offline round advertised by organizers was later cancelled; this was an independent third-party event and is **not affiliated with or endorsed by Microsoft**. [LinkedIn Post](https://lnkd.in/dAwPX66P) · [Live Demo](https://lnkd.in/d8MFFrpx) · [GitHub](https://lnkd.in/dD8HBfPS)
 - **Observability Hackathon 2026 (Top 50 Finalist · 19 Dec 2026):** Selected among Top 50 finalists out of 200+ entries with Team **Git Pushkar** for **LLMScope**, organized by Grafana & Friends Mumbai.
 - **Leadership & Campus Roles:** Secretary, Coding Club (SIGCE); Campus Ambassador, Techfest IIT Bombay; Deputy Class Representative; former Media Secretary, Kalasangam Club; E-Cell SIGCE & National Entrepreneurship Challenge (NEC) involvement.`,
       [
         "hackathon",
+        "hackverse",
+        "microsoft",
+        "hyderabad",
+        "roadshow",
+        "binary",
+        "bros",
+        "voicekhata",
         "observability",
         "2026",
         "leadership",
@@ -710,13 +778,15 @@ export function verifyAndRouteShubhQuery(
   // 14. Certificates / AWS
   if (/\b(certificat|certs|aws|credentials)\b/.test(norm)) {
     const reply = privateMode
-      ? `Shubh holds 5 verified certificates (2 internships + 3 AWS training courses):
+      ? `Shubh holds 6 verified certificates & hackathon honors (1 hackathon + 2 internships + 3 AWS training courses):
+- **HACKVERSE 2026 · Top 20 Shortlisted** (Judged online round · Team Binary Bros · VoiceKhata · offline round cancelled, independent event · [LinkedIn](https://lnkd.in/dAwPX66P))
 - **Android App Development Internship** (Bright Hub Private Limited · ID \`BHPL-2026-111337\` · 4 Sep 2026 resume / 26 Aug 2026 cert)
 - **Web Development Internship** (InAmigos Foundation · 21 Jul 2026)
 - **AWS Compute Services Overview** (AWS Training & Certification · 12 Jun 2026 resume / 18 Jun 2026 portfolio)
 - **AWS Cloud Practitioner Essentials** (AWS Training & Certification · 12 Jun 2026)
 - **Introduction to Generative AI: Art of the Possible** (AWS Training & Certification · 12 Jun 2026)`
-      : `I hold 5 verified certificates:
+      : `I hold 6 verified certificates & hackathon honors:
+- **HACKVERSE 2026 · Top 20 Shortlisted** (Judged online round · Team Binary Bros · VoiceKhata · offline round cancelled, independent event · [LinkedIn](https://lnkd.in/dAwPX66P))
 - **Android App Development Internship** (Bright Hub Private Limited · ID \`BHPL-2026-111337\`)
 - **Web Development Internship** (InAmigos Foundation · Jul 2026)
 - **AWS Compute Services Overview** (AWS Training & Certification · Jun 2026)
@@ -793,5 +863,5 @@ export function matchLocalShubhReply(
 export function getOfflineFallbackReply(rawInput: string): string {
   const local = matchLocalShubhReply(rawInput);
   if (local) return local;
-  return "I'm having trouble reaching the live AI engine right now, though I can still instantly share details on my **projects** (RailGrid India, VoiceKhata, BrutalAudit, NetaLens, Advenza, NegotiAte), **tech stack**, **internships**, **education**, and **certificates**.";
+  return "I'm having trouble reaching the live AI engine right now, though I can still instantly share details on my **projects** (RailGrid India, VoiceKhata, IndIQ, BrutalAudit, NetaLens, Advenza, NegotiAte), **tech stack**, **internships**, **education**, and **certificates**.";
 }

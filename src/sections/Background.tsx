@@ -14,6 +14,8 @@ interface CertificateLightboxData {
   image: string;
   credentialId?: string;
   issueDate?: string;
+  referenceUrl?: string;
+  referenceLabel?: string;
 }
 
 export function Background() {
@@ -26,19 +28,34 @@ export function Background() {
   const certDialogRef = useRef<HTMLDivElement>(null);
   const certCloseBtnRef = useRef<HTMLButtonElement>(null);
 
-  const allCertificates = useMemo<CertificateLightboxData[]>(
-    () =>
-      site.certificates
-        .filter((c) => Boolean(c.image))
-        .map((c) => ({
+  const allCertificates = useMemo<CertificateLightboxData[]>(() => {
+    const items: CertificateLightboxData[] = [];
+    for (const c of site.certificates) {
+      if (c.image) {
+        items.push({
           title: c.title,
           issuer: c.issuer,
-          image: c.image!,
+          image: c.image,
           credentialId: c.credentialId,
           issueDate: c.issueDate,
-        })),
-    [site.certificates]
-  );
+          referenceUrl: c.referenceUrl,
+          referenceLabel: c.referenceLabel,
+        });
+      }
+      if (c.secondaryImage) {
+        items.push({
+          title: `${c.title} · ${c.secondaryImageLabel || "Proof"}`,
+          issuer: c.issuer,
+          image: c.secondaryImage,
+          credentialId: c.credentialId,
+          issueDate: c.issueDate,
+          referenceUrl: c.referenceUrl,
+          referenceLabel: c.referenceLabel,
+        });
+      }
+    }
+    return items;
+  }, [site.certificates]);
 
   const activeCertIndex = useMemo(() => {
     if (!activeCertificate) return -1;
@@ -343,6 +360,8 @@ export function Background() {
                                 image: cert.image!,
                                 credentialId: cert.credentialId,
                                 issueDate: cert.issueDate,
+                                referenceUrl: cert.referenceUrl,
+                                referenceLabel: cert.referenceLabel,
                               })
                             }
                             aria-label={`Inspect ${cert.title}`}
@@ -392,6 +411,41 @@ export function Background() {
                                 Credential ID: <span className="text-[var(--fg)]">{cert.credentialId}</span>
                               </p>
                             )}
+                            {(cert.secondaryImage || cert.referenceUrl) && (
+                              <div className="flex flex-wrap items-center gap-3 pt-1 font-mono text-[11px]">
+                                {cert.secondaryImage && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setActiveCertificate({
+                                        title: `${cert.title} · ${cert.secondaryImageLabel || "Proof"}`,
+                                        issuer: cert.issuer,
+                                        image: cert.secondaryImage!,
+                                        credentialId: cert.credentialId,
+                                        issueDate: cert.issueDate,
+                                        referenceUrl: cert.referenceUrl,
+                                        referenceLabel: cert.referenceLabel,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 text-[var(--fg)] underline decoration-[var(--accent)]/60 underline-offset-4 transition-opacity hover:opacity-75 cursor-pointer"
+                                  >
+                                    <Award className="size-3.5 text-[var(--accent)]" />
+                                    <span>{cert.secondaryImageLabel || "View Proof"}</span>
+                                  </button>
+                                )}
+                                {cert.referenceUrl && (
+                                  <a
+                                    href={cert.referenceUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[var(--accent)] underline decoration-[var(--accent)]/50 underline-offset-4 transition-opacity hover:opacity-80"
+                                  >
+                                    <span>{cert.referenceLabel || "Reference"}</span>
+                                    <ArrowUpRight className="size-3" />
+                                  </a>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </SmoothExpand>
 
@@ -412,24 +466,39 @@ export function Background() {
                             />
                           </button>
 
-                          {cert.image && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setActiveCertificate({
-                                  title: cert.title,
-                                  issuer: cert.issuer,
-                                  image: cert.image!,
-                                  credentialId: cert.credentialId,
-                                  issueDate: cert.issueDate,
-                                })
-                              }
-                              className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 whitespace-nowrap cursor-pointer"
-                            >
-                              <Award className="size-3.5 text-[var(--muted)]" />
-                              <span>Inspect</span>
-                            </button>
-                          )}
+                          <div className="flex items-center gap-3">
+                            {cert.referenceUrl && !isExpanded && (
+                              <a
+                                href={cert.referenceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-0.5 font-mono text-[11px] text-[var(--accent)] hover:underline underline-offset-4 whitespace-nowrap"
+                              >
+                                <span>LinkedIn</span>
+                                <ArrowUpRight className="size-3" />
+                              </a>
+                            )}
+                            {cert.image && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveCertificate({
+                                    title: cert.title,
+                                    issuer: cert.issuer,
+                                    image: cert.image!,
+                                    credentialId: cert.credentialId,
+                                    issueDate: cert.issueDate,
+                                    referenceUrl: cert.referenceUrl,
+                                    referenceLabel: cert.referenceLabel,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 whitespace-nowrap cursor-pointer"
+                              >
+                                <Award className="size-3.5 text-[var(--muted)]" />
+                                <span>Inspect</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </SpotlightCard>
@@ -484,6 +553,17 @@ export function Background() {
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
+                      {activeCertificate.referenceUrl && (
+                        <a
+                          href={activeCertificate.referenceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="hidden sm:inline-flex items-center gap-1 rounded-md border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-2.5 py-1.5 font-mono text-[11px] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent)]/20"
+                        >
+                          <span>{activeCertificate.referenceLabel || "LinkedIn Post"}</span>
+                          <ArrowUpRight className="size-3" />
+                        </a>
+                      )}
                       <a
                         href={activeCertificate.image}
                         target="_blank"
