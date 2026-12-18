@@ -348,7 +348,6 @@ export function Projects({
   const [galleryIndex, setGalleryIndex] = useState(0);
   const [galleryDirection, setGalleryDirection] = useState<1 | -1>(1);
   const [query, setQuery] = useState("");
-  const [showAllOnHome, setShowAllOnHome] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [lightboxProject, setLightboxProject] = useState<Project | null>(null);
   const [lightboxDirection, setLightboxDirection] = useState<1 | -1>(1);
@@ -821,16 +820,8 @@ export function Projects({
             No projects match that filter.
           </div>
         ) : (
-          <>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:gap-7">
-              {(isSearchable || selectedCategory !== "All" || showAllOnHome
-                ? filtered
-                : filtered.slice(0, 4)
-              ).map((project, idx) => {
-              const isFlagship =
-                filtered.length > 1 &&
-                (idx === 0 || (idx === 1 && project.status === "Live"));
-              const isReversedSpread = isFlagship && idx === 1;
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+            {filtered.map((project, idx) => {
               const isExpanded = expandedId === project.id;
               const hasDiagram = Boolean(
                 [
@@ -846,269 +837,233 @@ export function Projects({
               return (
                 <BlurReveal
                   key={project.id}
-                  delay={Math.min(idx * 0.05, 0.25)}
-                  className={isFlagship ? "lg:col-span-2" : ""}
+                  delay={Math.min(idx * 0.04, 0.2)}
                 >
-                  <SpotlightCard className="surface-elevated touch-card group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] transition-colors duration-200 hover:border-[var(--line-strong)]">
-                    <CornerMarks />
-
-                    <div
-                      className={`grid flex-1 ${
-                        isFlagship
-                          ? "grid-cols-1 lg:grid-cols-12"
-                          : "grid-cols-1"
-                      }`}
-                    >
-                      {/* Visual Preview Column */}
-                      <div
-                        className={`relative overflow-hidden border-b border-[var(--line)] bg-[var(--chip)] p-4 sm:p-5 ${
-                          isFlagship
-                            ? isReversedSpread
-                              ? "lg:col-span-6 lg:order-2 lg:border-l lg:border-b-0 flex flex-col justify-between gap-4"
-                              : "lg:col-span-6 lg:order-1 lg:border-r lg:border-b-0 flex flex-col justify-between gap-4"
-                            : ""
-                        }`}
-                      >
-                        {project.image && (
-                          <TiltPreview>
-                            <button
-                              type="button"
-                              onClick={() => setLightboxProject(project)}
-                              aria-label={`Inspect ${project.title} preview`}
-                              className={`group/img relative block aspect-[16/10] w-full overflow-hidden rounded-lg border border-[var(--line)] cursor-zoom-in ${
-                                project.imageOrientation === "portrait"
-                                  ? "bg-gradient-to-br from-[#eef4ff] via-[#f8fafc] to-[#e6f0ff] dark:from-[#161b26] dark:via-[#12151d] dark:to-[#1a2232]"
-                                  : "bg-[var(--bg)]"
-                              }`}
-                            >
-                              {project.imageOrientation === "portrait" ? (
-                                <div className="flex h-full w-full items-center justify-center p-2.5 sm:p-3">
-                                  <div className="h-full overflow-hidden rounded-[14px] border border-black/10 bg-white shadow-lg transition-transform duration-500 ease-out group-hover/img:scale-[1.03] dark:border-white/15">
-                                    <img
-                                      src={project.image}
-                                      alt={`${project.title} mobile app preview`}
-                                      loading="lazy"
-                                      className="h-full w-auto object-contain"
-                                    />
-                                  </div>
-                                </div>
-                              ) : (
+                  <SpotlightCard className="surface-elevated touch-card group relative flex flex-col overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--card)] transition-colors duration-200 hover:border-[var(--line-strong)]">
+                    {/* Compact Visual Preview */}
+                    {project.image && (
+                      <div className="border-b border-[var(--line)] bg-[var(--chip)] p-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setLightboxProject(project)}
+                          aria-label={`Inspect ${project.title} preview`}
+                          className={`group/img relative block h-36 sm:h-40 w-full overflow-hidden rounded-lg border border-[var(--line)] cursor-zoom-in ${
+                            project.imageOrientation === "portrait"
+                              ? "bg-gradient-to-br from-[#eef4ff] via-[#f8fafc] to-[#e6f0ff] dark:from-[#161b26] dark:via-[#12151d] dark:to-[#1a2232]"
+                              : "bg-[var(--bg)]"
+                          }`}
+                        >
+                          {project.imageOrientation === "portrait" ? (
+                            <div className="flex h-full w-full items-center justify-center p-2">
+                              <div className="h-full overflow-hidden rounded-[10px] border border-black/10 bg-white shadow-md transition-transform duration-300 ease-out group-hover/img:scale-[1.03] dark:border-white/15">
                                 <img
                                   src={project.image}
-                                  alt={`${project.title} live interface preview`}
+                                  alt={`${project.title} mobile app preview`}
                                   loading="lazy"
-                                  className={`h-full w-full object-cover ${
-                                    project.id === "railgrid-india"
-                                      ? "object-top"
-                                      : "object-center"
-                                  } ${
-                                    project.imageOrientation === "landscape"
-                                      ? "transition-transform duration-500 ease-out group-hover/img:scale-[1.03]"
-                                      : "grayscale-[32%] contrast-[1.03] transition-all duration-500 ease-out group-hover/img:grayscale-0 group-hover/img:scale-[1.03]"
-                                  }`}
+                                  className="h-full w-auto object-contain"
                                 />
-                              )}
-                              <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded border border-[var(--line-strong)] bg-[var(--bg)]/90 px-2 py-0.5 font-mono text-[10px] text-[var(--fg)] shadow-sm backdrop-blur-sm transition-opacity duration-200 sm:opacity-85 sm:group-hover/img:opacity-100">
-                                <ZoomIn className="size-2.5" />
-                                <span>Inspect</span>
-                              </span>
-                            </button>
-                          </TiltPreview>
-                        )}
+                              </div>
+                            </div>
+                          ) : (
+                            <img
+                              src={project.image}
+                              alt={`${project.title} live interface preview`}
+                              loading="lazy"
+                              className={`h-full w-full object-cover ${
+                                project.id === "railgrid-india"
+                                  ? "object-top"
+                                  : "object-center"
+                              } ${
+                                project.imageOrientation === "landscape"
+                                  ? "transition-transform duration-300 ease-out group-hover/img:scale-[1.03]"
+                                  : "grayscale-[28%] contrast-[1.03] transition-all duration-300 ease-out group-hover/img:grayscale-0 group-hover/img:scale-[1.03]"
+                              }`}
+                            />
+                          )}
+                          <span className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded border border-[var(--line-strong)] bg-[var(--bg)]/90 px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--fg)] shadow-sm backdrop-blur-sm transition-opacity duration-200 sm:opacity-0 sm:group-hover/img:opacity-100">
+                            <ZoomIn className="size-2.5" />
+                            <span>Zoom</span>
+                          </span>
+                        </button>
+                      </div>
+                    )}
 
-                        {/* Bespoke Architectural SVG System Graphic */}
-                        {hasDiagram && (
-                          <div className="mt-4 rounded-lg border border-[var(--line)] bg-[var(--bg)]/85 px-3 py-2.5 bg-dot-matrix">
-                            <ProjectArchitectureDiagram projectId={project.id} />
-                          </div>
-                        )}
+                    {/* Short Preview Copy */}
+                    <div className="flex flex-1 flex-col p-4">
+                      <div className="flex items-center justify-between gap-2 font-mono text-[10.5px] tabular-nums text-[var(--soft)]">
+                        <span className="truncate">
+                          <span className="font-semibold text-[var(--accent)]">
+                            0{idx + 1}
+                          </span>{" "}
+                          · {project.domain}
+                        </span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          {typeof project.stars === "number" &&
+                            project.stars > 0 && (
+                              <span className="inline-flex items-center gap-0.5 text-[var(--muted)]">
+                                <Star className="size-2.5" />
+                                <span>{project.stars}</span>
+                              </span>
+                            )}
+                          <span
+                            className={
+                              project.status === "In Development"
+                                ? "font-medium text-[var(--fg)]"
+                                : undefined
+                            }
+                          >
+                            {project.status === "In Development"
+                              ? "Building"
+                              : project.status}
+                          </span>
+                        </div>
                       </div>
 
-                      {/* Editorial Spec & Story Column */}
-                      <div
-                        className={`flex flex-col justify-between p-6 sm:p-7 ${
-                          isFlagship
-                            ? isReversedSpread
-                              ? "lg:col-span-6 lg:order-1"
-                              : "lg:col-span-6 lg:order-2"
-                            : ""
-                        }`}
-                      >
-                        <div>
-                          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[var(--soft)]">
-                            <span>
-                              <span className="font-semibold text-[var(--accent)]">
-                                0{idx + 1}
-                              </span>{" "}
-                              · {project.domain}
-                            </span>
-                            <div className="flex items-center gap-2.5">
-                              {typeof project.stars === "number" &&
-                                project.stars > 0 && (
-                                  <span className="inline-flex items-center gap-1 text-[var(--muted)]">
-                                    <Star className="size-3" />
-                                    <span>{project.stars}</span>
-                                  </span>
-                                )}
-                              <span
-                                className={
-                                  project.status === "In Development"
-                                    ? "font-medium text-[var(--fg)]"
-                                    : undefined
-                                }
-                              >
-                                {project.status === "In Development"
-                                  ? "Developing Phase"
-                                  : project.status}
-                              </span>
-                              <span>·</span>
-                              <span>{project.year}</span>
-                            </div>
-                          </div>
+                      <h3 className="mt-2 font-serif text-[20px] leading-snug tracking-tight text-[var(--fg)]">
+                        {project.title}
+                      </h3>
+                      <p className="mt-0.5 line-clamp-1 font-mono text-[11px] text-[var(--muted)]">
+                        {project.subtitle}
+                      </p>
 
-                          <h3 className="mt-3 font-serif text-[26px] sm:text-[30px] leading-tight tracking-tight text-[var(--fg)]">
-                            {project.title}
-                          </h3>
-                          <p className="mt-1 font-mono text-[12px] text-[var(--muted)]">
-                            {project.subtitle}
-                          </p>
+                      {!isExpanded && (
+                        <p className="mt-2.5 line-clamp-2 text-[12.5px] leading-relaxed text-[var(--muted)]">
+                          {project.blurb}
+                        </p>
+                      )}
 
-                          <p className="mt-4 text-[14px] leading-relaxed text-[var(--muted)]">
-                            {project.blurb}
-                          </p>
+                      {!isExpanded && (
+                        <p className="mt-3 truncate font-mono text-[10.5px] text-[var(--soft)]">
+                          {project.stack.slice(0, 3).join(" · ")}
+                          {project.stack.length > 3
+                            ? ` · +${project.stack.length - 3}`
+                            : ""}
+                        </p>
+                      )}
 
-                          {/* Clean inline stack list */}
-                          <p className="mt-5 font-mono text-[11.5px] text-[var(--soft)]">
-                            {project.stack.join("  ·  ")}
-                          </p>
+                      {/* Expandable Full Details via Arrow Tab */}
+                      <AnimatePresence initial={false}>
+                        {isExpanded && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{
+                              duration: 0.22,
+                              ease: [0.16, 1, 0.3, 1],
+                            }}
+                            className="overflow-hidden"
+                          >
+                            <div className="mt-3.5 space-y-3 border-t border-[var(--line)] pt-3.5">
+                              <p className="text-[12.5px] leading-relaxed text-[var(--muted)]">
+                                {project.blurb}
+                              </p>
+                              <p className="text-[12.5px] leading-relaxed text-[var(--fg)]/85">
+                                {project.story}
+                              </p>
 
-                          {/* Quiet unboxed collaboration note */}
-                          {project.openToCollaborate !== false && (
-                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)]/70 pt-3 font-mono text-[11px]">
-                              <span className="text-[var(--soft)]">
-                                Open to collaborate
-                                {project.status === "In Development"
-                                  ? " · Active developing phase"
-                                  : " · PRs & co-building welcome"}
-                              </span>
-                              {onCollaborate && (
+                              <ul className="space-y-1.5 text-[12px] text-[var(--fg)]/85">
+                                {project.highlights.map((h) => (
+                                  <li key={h} className="flex items-start gap-2">
+                                    <span className="mt-1.5 size-1 shrink-0 rounded-full bg-[var(--accent)]" />
+                                    <span>{h}</span>
+                                  </li>
+                                ))}
+                              </ul>
+
+                              <p className="font-mono text-[10.5px] leading-relaxed text-[var(--soft)]">
+                                {project.stack.join(" · ")}
+                              </p>
+
+                              {hasDiagram && (
+                                <div className="rounded-lg border border-[var(--line)] bg-[var(--bg)]/85 px-2.5 py-2 bg-dot-matrix">
+                                  <ProjectArchitectureDiagram projectId={project.id} />
+                                </div>
+                              )}
+
+                              <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)]/70 pt-3 font-mono text-[11px]">
                                 <button
                                   type="button"
-                                  onClick={() => onCollaborate(project)}
-                                  className="inline-flex items-center gap-1 text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 whitespace-nowrap cursor-pointer"
+                                  onClick={() => setCaseStudyProject(project)}
+                                  className="text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 whitespace-nowrap cursor-pointer"
                                 >
-                                  <span>Collaborate</span>
-                                  <ArrowUpRight className="size-3" />
+                                  Case Study
                                 </button>
-                              )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setAnalyticsModal({ open: true, projectId: project.id })
+                                  }
+                                  className="inline-flex items-center gap-1 text-[var(--muted)] transition-colors hover:text-[var(--fg)] whitespace-nowrap cursor-pointer"
+                                >
+                                  <BarChart3 className="size-3" />
+                                  <span>Analytics</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setFlowProject(project)}
+                                  className="inline-flex items-center gap-1 text-[var(--muted)] transition-colors hover:text-[var(--fg)] whitespace-nowrap cursor-pointer"
+                                >
+                                  <Network className="size-3" />
+                                  <span>Flow</span>
+                                </button>
+                                {project.openToCollaborate !== false && onCollaborate && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onCollaborate(project)}
+                                    className="inline-flex items-center gap-0.5 text-[var(--accent)] transition-opacity hover:opacity-80 whitespace-nowrap cursor-pointer"
+                                  >
+                                    <span>Collaborate</span>
+                                    <ArrowUpRight className="size-3" />
+                                  </button>
+                                )}
+                              </div>
                             </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+
+                      {/* Arrow Tab + Quick Links Bar */}
+                      <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--line)] pt-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedId(isExpanded ? null : project.id)
+                          }
+                          aria-expanded={isExpanded}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--line-strong)] bg-[var(--chip)] px-2.5 py-1.5 font-mono text-[11px] font-medium text-[var(--fg)] transition-colors hover:border-[var(--accent)]/50 hover:bg-[var(--hover)] whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <span>{isExpanded ? "Hide Details" : "Full Details"}</span>
+                          <ChevronDown
+                            className={`size-3.5 text-[var(--accent)] transition-transform duration-200 ${
+                              isExpanded ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          {project.links.source && (
+                            <a
+                              href={project.links.source}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-0.5 font-mono text-[11px] text-[var(--muted)] transition-colors hover:text-[var(--fg)] whitespace-nowrap"
+                            >
+                              <span>Code</span>
+                              <ArrowUpRight className="size-3" />
+                            </a>
                           )}
-
-                          {/* Expandable Architecture Notes */}
-                          <AnimatePresence initial={false}>
-                            {isExpanded && (
-                              <motion.div
-                                initial={{ height: 0, opacity: 0 }}
-                                animate={{ height: "auto", opacity: 1 }}
-                                exit={{ height: 0, opacity: 0 }}
-                                transition={{
-                                  duration: 0.24,
-                                  ease: [0.16, 1, 0.3, 1],
-                                }}
-                                className="overflow-hidden"
-                              >
-                                <div className="mt-5 space-y-3 border-t border-[var(--line)] pt-4">
-                                  <p className="text-[13.5px] leading-relaxed text-[var(--muted)]">
-                                    {project.story}
-                                  </p>
-                                  <ul className="space-y-1.5 text-[13px] text-[var(--fg)]/85">
-                                    {project.highlights.map((h) => (
-                                      <li
-                                        key={h}
-                                        className="flex items-start gap-2"
-                                      >
-                                        <span className="mt-2 size-1 shrink-0 rounded-full bg-[var(--soft)]" />
-                                        <span>{h}</span>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
-                        </div>
-
-                        {/* Card Footer Actions */}
-                        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4">
-                          <div className="flex flex-wrap items-center gap-3.5">
-                            <button
-                              type="button"
-                              onClick={() => setCaseStudyProject(project)}
-                              className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 cursor-pointer"
+                          {project.links.live && (
+                            <a
+                              href={project.links.live}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-0.5 rounded-md bg-[var(--accent)] px-2.5 py-1.5 font-mono text-[10.5px] font-medium text-[var(--accent-fg)] transition-all hover:brightness-110 whitespace-nowrap"
                             >
-                              <span>Case Study</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setAnalyticsModal({ open: true, projectId: project.id })
-                              }
-                              className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:text-[var(--fg)] whitespace-nowrap cursor-pointer"
-                            >
-                              <BarChart3 className="size-3.5" />
-                              <span>Analytics</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setFlowProject(project)}
-                              className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:text-[var(--fg)] whitespace-nowrap cursor-pointer"
-                            >
-                              <Network className="size-3.5" />
-                              <span>System Flow</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedId(isExpanded ? null : project.id)
-                              }
-                              className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:text-[var(--fg)] cursor-pointer"
-                            >
-                              <span>{isExpanded ? "Hide Notes" : "Notes"}</span>
-                              <ChevronDown
-                                className={`size-3.5 transition-transform duration-200 ${
-                                  isExpanded ? "rotate-180" : ""
-                                }`}
-                              />
-                            </button>
-                          </div>
-
-                          <div className="flex items-center gap-4">
-                            {project.links.source && (
-                              <a
-                                href={project.links.source}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:text-[var(--fg)]"
-                              >
-                                <span>GitHub</span>
-                                <ArrowUpRight className="size-3.5" />
-                              </a>
-                            )}
-                            {project.links.live && (
-                              <a
-                                href={project.links.live}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--accent-fg)] shadow-sm transition-all hover:brightness-110"
-                              >
-                                <span>Live Demo</span>
-                                <ArrowUpRight className="size-3" />
-                              </a>
-                            )}
-                          </div>
+                              <span>Live</span>
+                              <ArrowUpRight className="size-3" />
+                            </a>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1116,40 +1071,7 @@ export function Projects({
                 </BlurReveal>
               );
             })}
-            </div>
-            {!isSearchable &&
-              selectedCategory === "All" &&
-              filtered.length > 4 && (
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--card)]/80 px-4 py-3 sm:px-5">
-                  <span className="font-mono text-[11.5px] tabular-nums text-[var(--muted)]">
-                    {showAllOnHome
-                      ? `Showing all ${filtered.length} systems`
-                      : `Showing top 4 of ${filtered.length} systems to save scroll time`}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowAllOnHome((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-[var(--line-strong)] bg-[var(--bg)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
-                    >
-                      <span>
-                        {showAllOnHome
-                          ? "Show Featured (4)"
-                          : `Show Remaining ${filtered.length - 4}`}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViewMode("table")}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 py-1.5 font-mono text-[11px] font-medium text-[var(--accent-fg)] transition-all hover:brightness-110 cursor-pointer"
-                    >
-                      <Table2 className="size-3" />
-                      <span>Compact Table ({filtered.length})</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-          </>
+          </div>
         )}
 
         {selectedCategory === "Mobile" && (

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Award, CheckCircle2, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ArrowUpRight, Award, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Container, CornerMarks, SectionHeading } from "@/src/components/Layout";
 import { BlurReveal, SpotlightCard } from "@/src/components/MotionPrimitives";
 import { usePortfolio } from "@/src/context/PortfolioContext";
@@ -21,6 +21,7 @@ export function Background() {
   const [activeCertificate, setActiveCertificate] =
     useState<CertificateLightboxData | null>(null);
   const [certDirection, setCertDirection] = useState<1 | -1>(1);
+  const [expandedExpKey, setExpandedExpKey] = useState<string | null>(null);
   const certDialogRef = useRef<HTMLDivElement>(null);
   const certCloseBtnRef = useRef<HTMLButtonElement>(null);
 
@@ -126,106 +127,140 @@ export function Background() {
         />
 
         <div className="space-y-8">
-          {/* 01 · Internships */}
+          {/* 01 · Internships (Short preview + expandable arrow tab) */}
           <div
             id="experience-list"
-            className="scroll-mt-24 grid grid-cols-1 gap-6 lg:grid-cols-2"
+            className="scroll-mt-24 grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-5"
           >
-            {site.experience.map((exp, idx) => (
-              <BlurReveal
-                key={`${exp.company}-${exp.period}`}
-                delay={idx * 0.04}
-                className="h-full"
-              >
-                <SpotlightCard className="surface-elevated touch-card relative flex h-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--card)] p-6 sm:p-7 transition-colors hover:border-[var(--line-strong)]">
-                  <div>
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--soft)]">
-                        Internship
-                      </span>
-                      <span className="font-mono text-[11.5px] tabular-nums text-[var(--soft)]">
-                        {exp.period}
-                      </span>
-                    </div>
-
-                    <h3 className="mt-2 font-serif text-[23px] leading-snug text-[var(--fg)]">
-                      {exp.role}
-                    </h3>
-                    <p className="mt-0.5 text-[13.5px] font-medium text-[var(--muted)]">
-                      {exp.company} · {exp.location}
-                    </p>
-
-                    {exp.impactMetric && (
-                      <div className="mt-3 flex items-center gap-2 rounded-md border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-1.5 font-mono text-[11.5px] font-medium tabular-nums text-[var(--fg)]">
-                        <CheckCircle2
-                          className="size-3.5 shrink-0 text-[var(--accent)]"
-                          aria-hidden="true"
-                        />
-                        <span>{exp.impactMetric}</span>
-                      </div>
-                    )}
-
-                    <p className="mt-3.5 text-[13.5px] leading-relaxed text-[var(--muted)]">
-                      {exp.blurb}
-                    </p>
-
-                    <ul className="mt-4 space-y-1.5 border-t border-[var(--line)] pt-4 text-[13px] text-[var(--fg)]/85">
-                      {exp.deliverables.map((item) => (
-                        <li key={item} className="flex items-start gap-2.5">
-                          <span className="mt-2 size-1 shrink-0 rounded-full bg-[var(--soft)]" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  {(exp.url || exp.certificateImage || exp.highlightsNote) && (
-                    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)]/70 pt-4">
-                      {exp.highlightsNote ? (
-                        <span className="font-mono text-[11px] tabular-nums text-[var(--soft)]">
-                          {exp.highlightsNote}
-                          {exp.certificateId ? ` · ID ${exp.certificateId}` : ""}
+            {site.experience.map((exp, idx) => {
+              const expKey = `${exp.company}-${exp.period}`;
+              const isExpanded = expandedExpKey === expKey;
+              return (
+                <BlurReveal key={expKey} delay={idx * 0.04}>
+                  <SpotlightCard className="surface-elevated touch-card relative flex flex-col justify-between rounded-xl border border-[var(--line)] bg-[var(--card)] p-5 transition-colors hover:border-[var(--line-strong)]">
+                    <div>
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-[10.5px] text-[var(--soft)]">
+                        <span className="uppercase tracking-[0.1em]">
+                          Internship
                         </span>
-                      ) : (
-                        <span />
+                        <span className="tabular-nums">{exp.period}</span>
+                      </div>
+
+                      <h3 className="mt-1.5 font-serif text-[21px] leading-snug text-[var(--fg)]">
+                        {exp.role}
+                      </h3>
+                      <p className="mt-0.5 text-[13px] font-medium text-[var(--muted)]">
+                        {exp.company} · {exp.location}
+                      </p>
+
+                      {exp.impactMetric && (
+                        <div className="mt-3 flex items-center gap-2 rounded-md border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-1.5 font-mono text-[11px] font-medium tabular-nums text-[var(--fg)]">
+                          <CheckCircle2
+                            className="size-3.5 shrink-0 text-[var(--accent)]"
+                            aria-hidden="true"
+                          />
+                          <span>{exp.impactMetric}</span>
+                        </div>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-4">
-                        {exp.certificateImage && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setActiveCertificate({
-                                title: `${exp.role} (Certificate)`,
-                                issuer: exp.company,
-                                image: exp.certificateImage!,
-                                credentialId: exp.certificateId,
-                                issueDate: exp.certificateDate,
-                              })
-                            }
-                            className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 whitespace-nowrap cursor-pointer"
+                      <AnimatePresence initial={false}>
+                        {isExpanded && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{
+                              duration: 0.22,
+                              ease: [0.16, 1, 0.3, 1],
+                            }}
+                            className="overflow-hidden"
                           >
-                            <Award className="size-3.5 text-[var(--muted)]" />
-                            <span>View Certificate</span>
-                          </button>
+                            <div className="mt-3.5 space-y-3 border-t border-[var(--line)] pt-3.5">
+                              <p className="text-[13px] leading-relaxed text-[var(--muted)]">
+                                {exp.blurb}
+                              </p>
+
+                              <ul className="space-y-1.5 text-[12.5px] text-[var(--fg)]/85">
+                                {exp.deliverables.map((item) => (
+                                  <li
+                                    key={item}
+                                    className="flex items-start gap-2.5"
+                                  >
+                                    <span className="mt-1.5 size-1 shrink-0 rounded-full bg-[var(--accent)]" />
+                                    <span>{item}</span>
+                                  </li>
+                                ))}
+                              </ul>
+
+                              {(exp.highlightsNote || exp.url) && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)]/70 pt-3 font-mono text-[10.5px] tabular-nums text-[var(--soft)]">
+                                  <span>
+                                    {exp.highlightsNote || ""}
+                                    {exp.certificateId
+                                      ? ` · ID ${exp.certificateId}`
+                                      : ""}
+                                  </span>
+                                  {exp.url && (
+                                    <a
+                                      href={exp.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 whitespace-nowrap"
+                                    >
+                                      <span>Deployed Build</span>
+                                      <ArrowUpRight className="size-3" />
+                                    </a>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </motion.div>
                         )}
-                        {exp.url && (
-                          <a
-                            href={exp.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 whitespace-nowrap"
-                          >
-                            <span>View Deployed Build</span>
-                            <ArrowUpRight className="size-3.5" />
-                          </a>
-                        )}
-                      </div>
+                      </AnimatePresence>
                     </div>
-                  )}
-                </SpotlightCard>
-              </BlurReveal>
-            ))}
+
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--line)]/80 pt-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedExpKey(isExpanded ? null : expKey)
+                        }
+                        aria-expanded={isExpanded}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-[var(--line-strong)] bg-[var(--chip)] px-2.5 py-1.5 font-mono text-[11px] font-medium text-[var(--fg)] transition-colors hover:border-[var(--accent)]/50 hover:bg-[var(--hover)] whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <span>
+                          {isExpanded ? "Hide Details" : "Full Details"}
+                        </span>
+                        <ChevronDown
+                          className={`size-3.5 text-[var(--accent)] transition-transform duration-200 ${
+                            isExpanded ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+
+                      {exp.certificateImage && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveCertificate({
+                              title: `${exp.role} (Certificate)`,
+                              issuer: exp.company,
+                              image: exp.certificateImage!,
+                              credentialId: exp.certificateId,
+                              issueDate: exp.certificateDate,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 whitespace-nowrap cursor-pointer"
+                        >
+                          <Award className="size-3.5 text-[var(--muted)]" />
+                          <span>Certificate</span>
+                        </button>
+                      )}
+                    </div>
+                  </SpotlightCard>
+                </BlurReveal>
+              );
+            })}
           </div>
 
           {/* 02 · Education */}
