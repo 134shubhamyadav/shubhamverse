@@ -69,9 +69,11 @@ export function SectionHeading({
           initial={{ scaleX: 0 }}
           whileInView={{ scaleX: 1 }}
           viewport={{ once: true, amount: 0.4 }}
-          transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          className="pointer-events-none absolute right-0 bottom-0 left-0 h-px origin-left bg-[var(--line)]"
-        />
+          transition={{ duration: 0.65, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+          className="pointer-events-none absolute right-0 bottom-0 left-0 h-px origin-left overflow-hidden bg-[var(--line)]"
+        >
+          <span className="hairline-glint block h-full w-1/4 bg-gradient-to-r from-transparent via-[var(--accent)]/60 to-transparent" />
+        </motion.span>
       </div>
     </div>
   );

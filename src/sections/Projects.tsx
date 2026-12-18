@@ -42,6 +42,7 @@ import {
 import { ProjectCaseStudySheet } from "@/src/components/ProjectCaseStudySheet";
 import {
   BlurReveal,
+  SmoothExpand,
   SpotlightCard,
   TiltPreview,
 } from "@/src/components/MotionPrimitives";
@@ -847,7 +848,7 @@ export function Projects({
                           type="button"
                           onClick={() => setLightboxProject(project)}
                           aria-label={`Inspect ${project.title} preview`}
-                          className={`group/img relative block h-36 sm:h-40 w-full overflow-hidden rounded-lg border border-[var(--line)] cursor-zoom-in ${
+                          className={`card-sheen group/img relative block h-36 sm:h-40 w-full overflow-hidden rounded-lg border border-[var(--line)] cursor-zoom-in ${
                             project.imageOrientation === "portrait"
                               ? "bg-gradient-to-br from-[#eef4ff] via-[#f8fafc] to-[#e6f0ff] dark:from-[#161b26] dark:via-[#12151d] dark:to-[#1a2232]"
                               : "bg-[var(--bg)]"
@@ -942,86 +943,73 @@ export function Projects({
                       )}
 
                       {/* Expandable Full Details via Arrow Tab */}
-                      <AnimatePresence initial={false}>
-                        {isExpanded && (
-                          <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: "auto", opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{
-                              duration: 0.22,
-                              ease: [0.16, 1, 0.3, 1],
-                            }}
-                            className="overflow-hidden"
-                          >
-                            <div className="mt-3.5 space-y-3 border-t border-[var(--line)] pt-3.5">
-                              <p className="text-[12.5px] leading-relaxed text-[var(--muted)]">
-                                {project.blurb}
-                              </p>
-                              <p className="text-[12.5px] leading-relaxed text-[var(--fg)]/85">
-                                {project.story}
-                              </p>
+                      <SmoothExpand open={isExpanded}>
+                        <div className="mt-3.5 space-y-3 border-t border-[var(--line)] pt-3.5">
+                          <p className="text-[12.5px] leading-relaxed text-[var(--muted)]">
+                            {project.blurb}
+                          </p>
+                          <p className="text-[12.5px] leading-relaxed text-[var(--fg)]/85">
+                            {project.story}
+                          </p>
 
-                              <ul className="space-y-1.5 text-[12px] text-[var(--fg)]/85">
-                                {project.highlights.map((h) => (
-                                  <li key={h} className="flex items-start gap-2">
-                                    <span className="mt-1.5 size-1 shrink-0 rounded-full bg-[var(--accent)]" />
-                                    <span>{h}</span>
-                                  </li>
-                                ))}
-                              </ul>
+                          <ul className="space-y-1.5 text-[12px] text-[var(--fg)]/85">
+                            {project.highlights.map((h) => (
+                              <li key={h} className="flex items-start gap-2">
+                                <span className="mt-1.5 size-1 shrink-0 rounded-full bg-[var(--accent)]" />
+                                <span>{h}</span>
+                              </li>
+                            ))}
+                          </ul>
 
-                              <p className="font-mono text-[10.5px] leading-relaxed text-[var(--soft)]">
-                                {project.stack.join(" · ")}
-                              </p>
+                          <p className="font-mono text-[10.5px] leading-relaxed text-[var(--soft)]">
+                            {project.stack.join(" · ")}
+                          </p>
 
-                              {hasDiagram && (
-                                <div className="rounded-lg border border-[var(--line)] bg-[var(--bg)]/85 px-2.5 py-2 bg-dot-matrix">
-                                  <ProjectArchitectureDiagram projectId={project.id} />
-                                </div>
-                              )}
-
-                              <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)]/70 pt-3 font-mono text-[11px]">
-                                <button
-                                  type="button"
-                                  onClick={() => setCaseStudyProject(project)}
-                                  className="text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 whitespace-nowrap cursor-pointer"
-                                >
-                                  Case Study
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setAnalyticsModal({ open: true, projectId: project.id })
-                                  }
-                                  className="inline-flex items-center gap-1 text-[var(--muted)] transition-colors hover:text-[var(--fg)] whitespace-nowrap cursor-pointer"
-                                >
-                                  <BarChart3 className="size-3" />
-                                  <span>Analytics</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setFlowProject(project)}
-                                  className="inline-flex items-center gap-1 text-[var(--muted)] transition-colors hover:text-[var(--fg)] whitespace-nowrap cursor-pointer"
-                                >
-                                  <Network className="size-3" />
-                                  <span>Flow</span>
-                                </button>
-                                {project.openToCollaborate !== false && onCollaborate && (
-                                  <button
-                                    type="button"
-                                    onClick={() => onCollaborate(project)}
-                                    className="inline-flex items-center gap-0.5 text-[var(--accent)] transition-opacity hover:opacity-80 whitespace-nowrap cursor-pointer"
-                                  >
-                                    <span>Collaborate</span>
-                                    <ArrowUpRight className="size-3" />
-                                  </button>
-                                )}
-                              </div>
+                          {hasDiagram && (
+                            <div className="rounded-lg border border-[var(--line)] bg-[var(--bg)]/85 px-2.5 py-2 bg-dot-matrix">
+                              <ProjectArchitectureDiagram projectId={project.id} />
                             </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)]/70 pt-3 font-mono text-[11px]">
+                            <button
+                              type="button"
+                              onClick={() => setCaseStudyProject(project)}
+                              className="text-[var(--fg)] underline decoration-[var(--line-strong)] underline-offset-4 transition-opacity hover:opacity-75 whitespace-nowrap cursor-pointer"
+                            >
+                              Case Study
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAnalyticsModal({ open: true, projectId: project.id })
+                              }
+                              className="inline-flex items-center gap-1 text-[var(--muted)] transition-colors hover:text-[var(--fg)] whitespace-nowrap cursor-pointer"
+                            >
+                              <BarChart3 className="size-3" />
+                              <span>Analytics</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setFlowProject(project)}
+                              className="inline-flex items-center gap-1 text-[var(--muted)] transition-colors hover:text-[var(--fg)] whitespace-nowrap cursor-pointer"
+                            >
+                              <Network className="size-3" />
+                              <span>Flow</span>
+                            </button>
+                            {project.openToCollaborate !== false && onCollaborate && (
+                              <button
+                                type="button"
+                                onClick={() => onCollaborate(project)}
+                                className="inline-flex items-center gap-0.5 text-[var(--accent)] transition-opacity hover:opacity-80 whitespace-nowrap cursor-pointer"
+                              >
+                                <span>Collaborate</span>
+                                <ArrowUpRight className="size-3" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </SmoothExpand>
 
                       {/* Arrow Tab + Quick Links Bar */}
                       <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--line)] pt-3">

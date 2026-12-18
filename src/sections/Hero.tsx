@@ -426,7 +426,7 @@ export function Hero({
                       }}
                       aria-label="Swipe or click to switch portrait photo"
                       title="Swipe or click to switch portrait"
-                      className="group relative block aspect-[4/5] w-full overflow-hidden bg-[var(--chip)] touch-pan-y active:scale-[0.988] transition-transform duration-150 cursor-pointer"
+                      className="card-sheen group relative block aspect-[4/5] w-full overflow-hidden bg-[var(--chip)] touch-pan-y active:scale-[0.988] transition-transform duration-150 cursor-pointer"
                     >
                       <AnimatePresence mode="wait">
                         {!avatarError && currentAvatar ? (
