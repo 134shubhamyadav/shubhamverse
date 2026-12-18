@@ -125,6 +125,51 @@ export function UnicornMeshCanvas({ className = "" }: { className?: string }) {
           : `rgba(37, 99, 235, ${(isMobile ? 0.085 : 0.068) - i * 0.012})`;
         ctx.stroke();
       }
+
+      // Subtle drifting architectural constellation nodes & filaments
+      const nodeCount = isMobile ? 8 : 12;
+      const pts: Array<{ x: number; y: number }> = [];
+      for (let i = 0; i < nodeCount; i++) {
+        const bx = ((i * 53 + 17) % 100) / 100;
+        const by = ((i * 37 + 11) % 88 + 6) / 100;
+        const nx =
+          width * bx +
+          Math.sin(t * (0.65 + (i % 3) * 0.18) + i * 1.1) * (isMobile ? 16 : 26) +
+          (pointer.x - 0.5) * (isMobile ? 0 : 18 * ((i % 3) - 1));
+        const ny =
+          height * by +
+          Math.cos(t * (0.55 + (i % 4) * 0.15) + i * 0.9) * (isMobile ? 12 : 20);
+        pts.push({ x: nx, y: ny });
+      }
+
+      const maxDist = isMobile ? 130 : 190;
+      ctx.lineWidth = 0.75;
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const dx = pts[i].x - pts[j].x;
+          const dy = pts[i].y - pts[j].y;
+          const d = Math.hypot(dx, dy);
+          if (d < maxDist) {
+            const alpha = (1 - d / maxDist) * (isDark ? 0.14 : 0.1);
+            ctx.strokeStyle = isDark
+              ? `rgba(147, 197, 253, ${alpha.toFixed(3)})`
+              : `rgba(37, 99, 235, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(pts[i].x, pts[i].y);
+            ctx.lineTo(pts[j].x, pts[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      for (const pt of pts) {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, isMobile ? 1.5 : 1.8, 0, Math.PI * 2);
+        ctx.fillStyle = isDark
+          ? "rgba(147, 197, 253, 0.34)"
+          : "rgba(37, 99, 235, 0.28)";
+        ctx.fill();
+      }
       ctx.restore();
     };
 

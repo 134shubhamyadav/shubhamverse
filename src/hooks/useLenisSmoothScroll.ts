@@ -53,10 +53,11 @@ export function useLenisSmoothScroll(disabled: boolean) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const lenis = new Lenis({
-      duration: 1.05,
+      duration: 0.9,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
-      touchMultiplier: 1.4,
+      touchMultiplier: 1.2,
+      wheelMultiplier: 0.95,
       prevent: (node) =>
         Boolean(node.closest("[data-lenis-prevent], [role='dialog']")),
     });

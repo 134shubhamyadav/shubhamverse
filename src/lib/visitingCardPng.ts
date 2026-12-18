@@ -243,7 +243,7 @@ export async function generateVisitingCardBlob(
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = palette.soft;
   ctx.font = `500 18px ${monoFont}`;
-  ctx.fillText("DIGITAL VISITING CARD  ·  MUMBAI, INDIA", leftX + 76, 131);
+  ctx.fillText("SHUBHAMVERSE  ·  MUMBAI, INDIA", leftX + 76, 131);
 
   // Cobalt accent bar
   roundedRectPath(ctx, leftX, 198, 76, 6, 3);
@@ -449,7 +449,7 @@ export async function downloadVisitingCardPng(
     if (!blob) return false;
 
     const url = URL.createObjectURL(blob);
-    const safeName = `${site.name.trim().replace(/\s+/g, "_")}_Visiting_Card.png`;
+    const safeName = `${site.name.trim().replace(/\s+/g, "_")}_Shubhamverse.png`;
 
     const link = document.createElement("a");
     link.href = url;

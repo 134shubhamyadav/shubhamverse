@@ -197,7 +197,7 @@ export function TechStack() {
   return (
     <section
       aria-label="Technical Skills"
-      className="py-16 sm:py-24 border-t border-[var(--line)]"
+      className="py-12 sm:py-16 border-t border-[var(--line)]"
     >
       <Container>
         <SectionHeading

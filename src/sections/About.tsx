@@ -34,7 +34,7 @@ export function About({
   return (
     <section
       aria-label="About and Professional Strengths"
-      className="border-t border-[var(--line)] py-16 sm:py-24"
+      className="border-t border-[var(--line)] py-12 sm:py-16"
     >
       <Container>
         <SectionHeading

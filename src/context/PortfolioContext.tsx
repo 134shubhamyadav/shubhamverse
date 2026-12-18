@@ -37,7 +37,7 @@ function parseHashRoute(): { route: RouteKey; anchor?: string } {
       return { route: pathPart, anchor: anchorPart };
     }
     if (
-      ["about", "projects", "background", "certificates", "skills", "github", "quotes", "contact"].includes(
+      ["about", "projects", "background", "experience-list", "education", "certificates", "skills", "github", "quotes", "contact"].includes(
         pathPart
       )
     ) {

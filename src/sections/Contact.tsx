@@ -111,11 +111,11 @@ export function Contact({
     const ok = await downloadVisitingCardPng(site, theme);
     if (ok) {
       setCardState("saved");
-      showToast("Downloaded Shubham_Yadav_Visiting_Card.png");
+      showToast("Downloaded Shubham_Yadav_Shubhamverse.png");
       window.setTimeout(() => setCardState("idle"), 2400);
     } else {
       setCardState("idle");
-      showToast("Unable to generate visiting card PNG right now");
+      showToast("Unable to generate Shubhamverse card PNG right now");
     }
   };
 
@@ -205,7 +205,7 @@ export function Contact({
     <section
       aria-label="Contact"
       className={`border-t border-[var(--line)] ${
-        expanded ? "py-14 sm:py-20" : "py-16 sm:py-24"
+        expanded ? "py-10 sm:py-14" : "py-12 sm:py-16"
       }`}
     >
       <Container>
@@ -277,8 +277,8 @@ export function Contact({
                     type="button"
                     disabled={cardState === "generating"}
                     onClick={() => void handleDownloadVisitingCard()}
-                    title="Download Visiting Card (PNG)"
-                    aria-label="Download Shubham Yadav Business Card PNG"
+                    title="Download Shubhamverse Card (PNG)"
+                    aria-label="Download Shubham Yadav Shubhamverse Card PNG"
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-strong)] bg-[var(--card)] px-3.5 py-2 font-mono text-[11.5px] font-medium text-[var(--fg)] transition-all duration-150 hover:border-[var(--accent)] hover:bg-[var(--hover)] active:scale-95 disabled:opacity-60 cursor-pointer"
                   >
                     {cardState === "generating" ? (
@@ -289,12 +289,12 @@ export function Contact({
                     ) : cardState === "saved" ? (
                       <>
                         <Check className="size-3.5 text-[var(--accent)]" />
-                        <span>Business Card Saved</span>
+                        <span>Shubhamverse Saved</span>
                       </>
                     ) : (
                       <>
                         <Download className="size-3.5 text-[var(--accent)]" />
-                        <span>Business Card</span>
+                        <span>Shubhamverse</span>
                       </>
                     )}
                   </button>

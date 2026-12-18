@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AnimatePresence,
   motion,
+  useMotionTemplate,
   useMotionValue,
   useReducedMotion,
   useScroll,
@@ -77,19 +79,19 @@ export function LetterReveal({
                   className="inline-block overflow-hidden py-[0.18em] -my-[0.18em]"
                 >
                   <motion.span
-                    initial={{ y: "105%", opacity: 0, filter: "blur(3px)" }}
+                    initial={{ y: "105%", opacity: 0 }}
                     {...(trigger === "mount"
                       ? {
-                          animate: { y: "0%", opacity: 1, filter: "blur(0px)" },
+                          animate: { y: "0%", opacity: 1 },
                         }
                       : {
-                          whileInView: { y: "0%", opacity: 1, filter: "blur(0px)" },
+                          whileInView: { y: "0%", opacity: 1 },
                           viewport: { once: true, amount: 0.35 },
                         })}
                     transition={{
-                      duration: 0.48,
+                      duration: 0.44,
                       delay: charDelay,
-                      ease: [0.16, 1, 0.3, 1],
+                      ease: [0.22, 1, 0.36, 1],
                     }}
                     className="inline-block will-change-transform"
                   >
@@ -199,11 +201,11 @@ export function RollingMetric({ value }: { value: string }) {
   );
 }
 
-/** Compositor-only blur-to-sharp fade reveal */
+/** Compositor-only silky fade-and-rise reveal (zero expensive blur repaints) */
 export function BlurReveal({
   children,
   delay = 0,
-  y = 10,
+  y = 14,
   className = "",
 }: {
   children: React.ReactNode;
@@ -211,20 +213,63 @@ export function BlurReveal({
   y?: number;
   className?: string;
 }) {
+  const prefersReduced = useReducedMotion();
+
+  if (prefersReduced) {
+    return <div className={className}>{children}</div>;
+  }
+
   return (
     <motion.div
-      initial={{ opacity: 0, y, filter: "blur(5px)" }}
-      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      viewport={{ once: true, amount: 0.15 }}
+      initial={{ opacity: 0, y, scale: 0.988 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.12 }}
       transition={{
-        duration: 0.42,
+        duration: 0.46,
         delay,
-        ease: [0.16, 1, 0.3, 1],
+        ease: [0.22, 1, 0.36, 1],
       }}
       className={className}
     >
       {children}
     </motion.div>
+  );
+}
+
+/** Shared velvety accordion expand/collapse animation for cards */
+export function SmoothExpand({
+  open,
+  children,
+  className = "",
+}: {
+  open: boolean;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{
+            height: { duration: 0.3, ease: [0.22, 1, 0.36, 1] },
+            opacity: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+          }}
+          className={`overflow-hidden will-change-[height,opacity] ${className}`}
+        >
+          <motion.div
+            initial={{ y: -6 }}
+            animate={{ y: 0 }}
+            exit={{ y: -4 }}
+            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {children}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -272,7 +317,7 @@ export function Magnetic({
   );
 }
 
-/** Pointer-tracking monochrome specular spotlight card (MotionSites / Rauno craft) */
+/** Pointer-tracking specular spotlight card using zero-rerender motion values */
 export function SpotlightCard({
   children,
   className = "",
@@ -281,20 +326,25 @@ export function SpotlightCard({
   className?: string;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const [spot, setSpot] = useState({ x: 0, y: 0, active: false });
+  const rawX = useMotionValue(-240);
+  const rawY = useMotionValue(-240);
+  const active = useMotionValue(0);
+  const spotX = useSpring(rawX, { stiffness: 360, damping: 32, mass: 0.25 });
+  const spotY = useSpring(rawY, { stiffness: 360, damping: 32, mass: 0.25 });
+  const opacity = useSpring(active, { stiffness: 260, damping: 28 });
+
+  const background = useMotionTemplate`radial-gradient(280px circle at ${spotX}px ${spotY}px, var(--spotlight), transparent 72%)`;
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = cardRef.current?.getBoundingClientRect();
     if (!rect) return;
-    setSpot({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-      active: true,
-    });
+    rawX.set(e.clientX - rect.left);
+    rawY.set(e.clientY - rect.top);
+    active.set(1);
   };
 
   const handleMouseLeave = () => {
-    setSpot((prev) => ({ ...prev, active: false }));
+    active.set(0);
   };
 
   return (
@@ -304,13 +354,10 @@ export function SpotlightCard({
       onMouseLeave={handleMouseLeave}
       className={`relative overflow-hidden ${className}`}
     >
-      <div
+      <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-300"
-        style={{
-          opacity: spot.active ? 1 : 0,
-          background: `radial-gradient(280px circle at ${spot.x}px ${spot.y}px, var(--spotlight), transparent 72%)`,
-        }}
+        className="pointer-events-none absolute inset-0 z-10"
+        style={{ opacity, background }}
       />
       <div className="relative z-20 h-full">{children}</div>
     </div>

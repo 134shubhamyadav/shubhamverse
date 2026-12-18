@@ -30,6 +30,7 @@ export type ExperienceItem = {
   role: string;
   period: string;
   location: string;
+  impactMetric?: string;
   blurb: string;
   deliverables: string[];
   url?: string;
@@ -208,19 +209,19 @@ export const defaultSite: PortfolioConfig = {
   },
   highlights: [
     {
-      value: "6+",
-      label: "Shipped Systems",
-      context: "Verified on GitHub",
-    },
-    {
-      value: "9,915",
-      label: "Rail Stations Indexed",
-      context: "RailGrid India Dataset",
+      value: "2",
+      label: "Internships Completed",
+      context: "4 Android Apps · Web UI",
     },
     {
       value: "7.26",
-      label: "B.E. CGPA",
-      context: "University of Mumbai · 2028",
+      label: "B.E. CGPA (Sem VI)",
+      context: "Univ. of Mumbai · 2028",
+    },
+    {
+      value: "6+",
+      label: "Shipped Systems",
+      context: "Full Stack, Mobile & AI",
     },
     {
       value: "5",
@@ -234,6 +235,7 @@ export const defaultSite: PortfolioConfig = {
       role: "Android App Development Intern",
       period: "25 May, 2026 – 24 August, 2026",
       location: "Remote · 3 Months (90 Days)",
+      impactMetric: "4 native Java Android apps shipped in 90 days",
       blurb:
         "Completed a 90-day industry Android App Development internship building four end-to-end native Android applications in Android Studio using Java, XML, Firebase, SQLite, Room Database, and Material Design.",
       deliverables: [
@@ -252,6 +254,7 @@ export const defaultSite: PortfolioConfig = {
       role: "Web Development Intern",
       period: "01 July, 2026 – 14 July, 2026",
       location: "Remote · India",
+      impactMetric: "Responsive outreach web UIs shipped in 14-day sprint",
       blurb:
         "Built responsive web interfaces and structured front-end modules supporting community outreach programs during an intensive web development internship.",
       deliverables: [
